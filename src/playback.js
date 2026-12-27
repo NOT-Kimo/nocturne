@@ -1,0 +1,69 @@
+export function timestamp(seconds) {
+  const t=Math.floor(seconds)
+  return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+}
+
+export function timeline(chapters,end,seek,pauseResume) {
+  const panel=document.querySelector('#timeline')
+  const range=document.querySelector('#seek')
+  const played=document.querySelector('#played')
+  const transport=document.querySelector('#transport')
+  const list=document.querySelector('#chapters')
+  let active, resume=false
+  const links=chapters.map(([time,name])=>{
+    const button=document.createElement('button')
+    button.textContent=name
+    button.title='Jump to '+name+' · '+timestamp(time)
+    button.addEventListener('click',()=>seek(time))
+    list.append(button)
+    return button
+  })
+  function position(time) {
+    const elapsed=time-Number(range.min)
+    range.value=time
+    const chapter=chapters.findLastIndex(([start])=>time>=start)
+    if(chapter!==active) {
+      active=chapter
+      links.forEach((link,i)=>link.setAttribute('aria-current',String(active===i)))
+    }
+    const label=timestamp(elapsed)
+    if(played.textContent!==label || range.dataset.chapter!==String(active)) {
+      played.textContent=label
+      range.dataset.chapter=active
+      range.setAttribute('aria-valuetext',chapters[active][1]+', '+label)
+    }
+  }
+  transport.addEventListener('click',pauseResume)
+  range.addEventListener('input',()=>seek(+range.value))
+  range.addEventListener('keydown',e=>{
+    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Enter'].includes(e.key)) e.stopPropagation()
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight') {
+      e.preventDefault()
+      seek(+range.value+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?10:5))
+    }
+  })
+  range.addEventListener('pointerdown',e=>{
+    if(e.button!==0) return
+    range.setPointerCapture(e.pointerId)
+    resume=transport.getAttribute('aria-pressed')==='true'
+    if(resume) pauseResume()
+  })
+  range.addEventListener('lostpointercapture',()=>{
+    if(resume && !panel.hidden) pauseResume()
+    resume=false
+  })
+  return {
+    position,
+    display(engaged,playing,from,time) {
+      panel.hidden=!engaged
+      if(!engaged) return
+      transport.setAttribute('aria-pressed',String(playing))
+      transport.title=transport.ariaLabel=playing?'Pause playback':'Resume playback'
+      range.min=from
+      range.max=end-.1
+      document.querySelector('#runtime').textContent=timestamp(end-from)
+      links.forEach((link,i)=>link.hidden=chapters[i][0]<from)
+      position(time)
+    }
+  }
+}

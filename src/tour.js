@@ -1,0 +1,181 @@
+import { score } from './show.js'
+import { MathUtils } from 'three'
+import { timeline } from './playback.js'
+
+const tau = 2*Math.PI
+const ease = x => x*x*(3-2*x)
+
+const finale=88, lanterns=finale+42, length=lanterns+64
+
+// Monotone Hermite interpolation carries angular velocity through the turn
+// without overshooting either a tracking shot or the horizon.
+function heading(keys,i,u) {
+  const slope=k=>(keys[k][1]-keys[k-1][1])/(keys[k][0]-keys[k-1][0])
+  const tangent=k=>{
+    if(k<=0 || k>=keys.length-1) return 0
+    const a=slope(k), b=slope(k+1)
+    return a*b>0 ? 2*a*b/(a+b) : 0
+  }
+  const dt=keys[i][0]-keys[i-1][0]
+  return MathUtils.lerp(keys[i-1][1],keys[i][1],ease(u))+
+    dt*u*(1-u)*((1-u)*tangent(i-1)-u*tangent(i))
+}
+
+// Ease the pitch and interpolate the
+// logarithm of the focal scale so the telephoto approaches feel even.
+export function tour(camera, home, moon, actions) {
+  const button = document.querySelector('#tour')
+  const fireworks = document.querySelector('#fireworks')
+  const lanternButton = document.querySelector('#lanterns')
+  const ring = button.querySelector('.progress')
+  const azimuth=Math.atan2(-moon.x,-moon.z), altitude=Math.asin(moon.y)
+  const events = [
+    [3.9, 'meteor',.27,.29],
+    [9.7, 'pool',.36,.71],
+    [11.4,'pool',.68,.60],
+    [22.3,'horn'],
+    [33,'eclipse'],
+    [51,'meteor',.65,.42],
+    [62.2,'meteor',.23,.32],
+    [67.8,'pool',.53,.81],
+    [78.7,'meteor',.69,.27],
+    ...score.map(([time,...cue])=>[finale+time,'firework',...cue])
+  ]
+  let start, elapsed=0, index=0, playing=false, engaged=false
+  let solo=false, seeking=false
+  const bar=timeline([[0,'Sea'],[16,'Boat'],[31,'Eclipse'],[48,'Aurora'],
+    [finale,'Fireworks'],[lanterns,'Lanterns']],length,seek,pauseResume)
+  const floating=()=>engaged && elapsed>=lanterns
+  const showing=()=>engaged && elapsed>=finale && !floating()
+  function display() {
+    bar.display(engaged,playing,start?.[0]??0,elapsed)
+    button.setAttribute('aria-pressed',String(playing && !solo))
+    const label=solo||!engaged?'Play guided tour':playing?'Pause guided tour':'Resume guided tour'
+    button.title=label+' (T)'
+    button.ariaLabel=label
+    document.body.classList.toggle('touring',playing)
+    if(!engaged || solo) ring.setAttribute('stroke-dashoffset',1)
+    fireworks.setAttribute('aria-pressed',String(showing()))
+    fireworks.ariaLabel=showing()?'Stop fireworks show':'Play fireworks show'
+    fireworks.title=fireworks.ariaLabel+' (W) · Shift-click the sky for one firework'
+    lanternButton.setAttribute('aria-pressed',String(floating()))
+    lanternButton.ariaLabel=floating()?'Stop floating lanterns':'Play floating lanterns'
+    lanternButton.title=lanternButton.ariaLabel+' (L)'
+  }
+  function cancel() {
+    if(!engaged) return
+    playing=engaged=solo=seeking=false
+    actions.pause(false)
+    display()
+  }
+  function pauseResume() {
+    playing=!playing
+    actions.pause(!playing)
+    display()
+  }
+  function begin(from) {
+    seeking=false
+    solo=from!==0
+    elapsed=from
+    index=from===lanterns ? events.length : solo ? events.length-score.length : 0
+    const yaw=MathUtils.euclideanModulo(camera.rotation.y+Math.PI,tau)-Math.PI
+    start=[elapsed,solo?tau+yaw:yaw,camera.rotation.x,camera.fov]
+    engaged=playing=true
+    actions.begin()
+    actions.pause(false)
+    display()
+  }
+  const toggle=()=>engaged && !solo ? pauseResume() : begin(0)
+  function show() {
+    if(!showing()) return begin(finale)
+    cancel()
+    actions.stopShow()
+  }
+  const float=()=>floating() ? cancel() : begin(lanterns)
+  button.addEventListener('click',toggle)
+  fireworks.addEventListener('click',show)
+  lanternButton.addEventListener('click',float)
+  function seek(to) {
+    if(!engaged) return
+    elapsed=MathUtils.clamp(to,start[0],length-.1)
+    seeking=true
+    display()
+  }
+  function update(dt, current) {
+    if(!playing && !seeking) return false
+    const wasShowing=showing(), wasFloating=floating()
+    if(!seeking) elapsed+=dt
+    if(elapsed>=length) {
+      if(solo) {
+        Object.assign(current,home)
+        cancel()
+        return true
+      }
+      elapsed-=length
+      index=0
+      start=[0,0,home.pitch,home.fov]
+    }
+    if(wasShowing!==showing() || wasFloating!==floating()) display()
+    // Track the moving boat during the approach, even in portrait orientation.
+    const [bx,by]=actions.boatBearing()
+    const narrow=Math.max(1,1/Math.max(camera.aspect*1.55,.54))
+    const shots=[start,...(solo?[]:[
+      [3,.018,.29,41], [5.1,.014,.24,45],
+      [11,.012,-.16,35], [14,-.014,-.175,39],
+      [17,-.077,.009,24], [22,bx+.001,by,3.35*narrow],
+      [25,bx-.002,by,2.75*narrow], [31.8,.005,.314,41],
+      [38.9,azimuth,altitude,4.1*narrow], [40.5,azimuth,altitude,4.4*narrow],
+      [45.5,.017,.333,44], [51,.83,.40,55], [58,2.14,.194,51],
+      [65,3.05,.135,53], [69,3.25,.016,45],
+      [76,4.74,.255,57], [82,tau-.32,.277,51], [finale,tau,home.pitch,44]
+    ]),...(start[0]===lanterns ? [] : [
+      [finale+2.6,tau,.213,47], [finale+13,tau,.195,49],
+      [finale+19,tau,.235,46], [finale+31,tau,.21,50],
+      [finale+38,tau,.22,49], [lanterns,tau,.155,44]
+    ]),
+      [lanterns+3,tau,.121,41], [lanterns+10,tau,.148,42],
+      [lanterns+22,tau,.193,46], [lanterns+36,tau,.257,49],
+      [lanterns+48,tau,.30,47], [lanterns+57,tau,.338,42],
+      [length,tau,home.pitch,home.fov]
+    ]
+    let i=1
+    while(i<shots.length-1 && elapsed>shots[i][0]) i++
+    const [t0,x0,y0,z0]=shots[i-1], [t1,x1,y1,z1]=shots[i]
+    const u=MathUtils.clamp((elapsed-t0)/(t1-t0),0,1)
+    const f=ease(u)
+    current.yaw=t1===38.9 ? MathUtils.lerp(x0,x1,1-Math.pow(1-f,2.1)) : heading(shots,i,u)
+    // Keep the subject inside the frame as the image magnifies.
+    const aiming=t1===38.9 ? 1-Math.pow(1-f,2.1) : f
+    current.pitch=MathUtils.lerp(y0,y1,aiming)
+    current.fov=z0*Math.pow(z1/z0,f)
+    if(!solo) ring.setAttribute('stroke-dashoffset',1-elapsed/length)
+    bar.position(elapsed)
+    return true
+  }
+  function trigger() {
+    if(seeking) {
+      // Only rebuild effects still visible here. Skipped cues must stay silent.
+      index=events.findIndex(([at])=>at>elapsed)
+      if(index<0) index=events.length
+      actions.seek(elapsed,showing()?elapsed-finale:null)
+      seeking=false
+      return
+    }
+    while(playing && index<events.length && elapsed>=events[index][0]) {
+      const [at,cue,...args]=events[index++]
+      actions.cue(cue,elapsed-at,...args)
+    }
+  }
+  return {
+    toggle, show, float, pauseResume, cancel, update, trigger,
+    get engaged(){return engaged},
+    get playing(){return playing},
+    get elapsed(){return engaged?elapsed:null},
+    get from(){return engaged?start[0]:0},
+    get finale(){return finale},
+    get lanterns(){return lanterns},
+    get showTime(){return showing()?elapsed-finale:null},
+    get lanternTime(){return floating()?elapsed-lanterns:null}
+  }
+}
+

@@ -1,0 +1,198 @@
+import { soundLevels } from './controls.js'
+import { musicEditor } from './music.js'
+// The ocean and interaction recordings are embedded for offline playback.
+import tide from './audio/tide.mp3'
+import eclipse from './audio/eclipse.mp3'
+import horn from './audio/horn.mp3'
+import drop from './audio/drop.mp3'
+import meteor from './audio/meteor.mp3'
+import splash from './audio/splash.mp3'
+import ember from './audio/ember.mp3'
+import wishes from './audio/wishes.mp3'
+import launch from './audio/launch.mp3'
+import shell from './audio/shell.mp3'
+import sparkle from './audio/sparkle.mp3'
+import willow from './audio/willow.mp3'
+
+export function soundscape() {
+  const clips={tide,eclipse,horn,drop,meteor,splash,ember,wishes,launch,shell,sparkle,willow}
+  const btn=document.querySelector('#sound')
+  const levels=soundLevels(btn)
+  let ctx, master, sea, buffers, tideTimer, nextWave=0, muted=false, paused=false
+  const voices=new Set()
+  const scores={}
+  let track, custom, appliedAt=0
+
+  function state() {
+    const enabled=!!ctx && !muted
+    btn.setAttribute('aria-pressed',String(enabled))
+    btn.title=btn.ariaLabel=enabled?'Mute all sound (M)':'Enable sound (M)'
+    if (!ctx) return
+    if(paused || document.hidden) stopMusic()
+    const quiet=muted || paused || document.hidden
+    master.gain.setTargetAtTime(quiet?0:.78,ctx.currentTime,.07)
+    if(!quiet && ctx.state!=='running') ctx.resume().catch(()=>{})
+  }
+
+  // Overlap alternate pieces of the field recording, including the encoder
+  // padding, with equal-power fades. Schedule against the audio clock.
+  const fadeIn = Float32Array.from({length:64},(_,i)=>Math.sin(i*Math.PI/126))
+  const fadeOut = fadeIn.slice().reverse()
+  function schedule(buffer) {
+    const start=Math.max(nextWave,ctx.currentTime+.025)
+    const source=ctx.createBufferSource(), level=ctx.createGain()
+    source.buffer=buffer
+    const end = start+buffer.duration
+    source.connect(level).connect(sea)
+    level.gain.setValueCurveAtTime(fadeIn,start,nextWave?3:1.3)
+    level.gain.setValueCurveAtTime(fadeOut,end-3,3)
+    source.start(start)
+    nextWave=end-3
+    clearTimeout(tideTimer)
+    tideTimer=setTimeout(()=>schedule(buffer),Math.max(500,(nextWave-ctx.currentTime-6)*1000))
+  }
+
+  function unlock() {
+    if(muted || !window.AudioContext) return
+    if(!ctx) {
+      ctx=new AudioContext()
+      master=ctx.createGain()
+      master.gain.value=0
+      sea=ctx.createGain()
+      sea.gain.value=.54*levels.ocean
+      sea.connect(master)
+      const limit=ctx.createDynamicsCompressor()
+      limit.threshold.value=-9
+      limit.ratio.value=5
+      master.connect(limit).connect(ctx.destination)
+      buffers=Object.fromEntries(Object.entries(clips).map(([name,encoded])=>{
+        const bytes=Uint8Array.fromBase64?.(encoded) ?? Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
+        return [name,ctx.decodeAudioData(bytes.buffer).catch(()=>null)]
+      }))
+      for(const name of ['ember','wishes']) buffers[name].then(buffer=>{scores[name]=buffer})
+      buffers.tide.then(buffer=>{if(buffer) schedule(buffer)})
+    }
+    state()
+  }
+  function toggle() {
+    muted=!!ctx && !muted
+    if(!muted) unlock()
+    state()
+  }
+  btn.addEventListener('click',toggle)
+  document.addEventListener('keydown',e=>{
+    if(e.key.toLowerCase()==='m' && !e.repeat && !e.metaKey && !e.ctrlKey) toggle()
+  })
+  document.addEventListener('visibilitychange',state)
+  btn.hidden=!window.AudioContext
+  state()
+
+  async function play(name,pan=0,gain=1,rate=1) {
+    if(!ctx || muted || paused || document.hidden || voices.size>=24) return
+    const buffer=await buffers[name]
+    if(!buffer || muted || paused || document.hidden) return
+    const source=ctx.createBufferSource(), level=ctx.createGain(), stereo=ctx.createStereoPanner()
+    source.buffer=buffer
+    source.playbackRate.value=rate
+    const now=ctx.currentTime, end=now+buffer.duration/rate
+    const trim={splash:.46,meteor:.64,horn:.82,eclipse:.94}
+    level.gain.setValueAtTime(gain*(trim[name]??1),now)
+    level.gain.setValueAtTime(gain*(trim[name]??1),end-(name==='eclipse'?2.2:.23))
+    level.gain.linearRampToValueAtTime(0,end)
+    stereo.pan.value=Math.max(-1,Math.min(1,pan))
+    source.connect(level).connect(stereo).connect(master)
+    voices.add(source)
+    source.onended=()=>voices.delete(source)
+    source.start()
+  }
+
+  // Vary the pitch and weight of each report. Low fans have a lighter
+  // pop, leaving room for the music and the rolling echoes of high shells.
+  function firework(pan,kind,size) {
+    const variation=.9+Math.random()*.21
+    if(kind==='launch') return play('launch',pan,.19,variation*1.08)
+    const small=kind==='pearl'
+    const heavy=kind==='willow'
+    const pop=Math.random()<.5?'sparkle':'shell'
+    const weight=Math.min(1,size/190)
+    play(pop,pan,small ? .20 : .32+.13*weight,variation*(small ? 1.24 : 1.02-.21*weight))
+    if(heavy || (!small && weight>.72)) {
+      play('willow',pan*.68,heavy ? .20 : .12,.96*variation)
+    }
+  }
+
+  function stopMusic() {
+    if(!track) return
+    const now=ctx.currentTime
+    track.level.gain.setTargetAtTime(0,now,.07)
+    track.source.stop(now+.4)
+    track=null
+  }
+
+  function clearPlayback() {
+    stopMusic()
+    for(const source of voices) source.stop()
+    voices.clear()
+  }
+  function setupMusic(guide) {
+    musicEditor(guide,song=>{
+      stopMusic()
+      custom=song
+      appliedAt=guide.elapsed??0
+    })
+  }
+  function customTime(guide) {
+    if(!custom || !guide.engaged) return null
+    const {scope}=custom
+    if(scope==='fireworks' && guide.showTime===null) return null
+    const first=scope==='tour'?0:scope==='lanterns'?guide.lanterns:guide.finale
+    if(guide.elapsed<first) return null
+    if(guide.elapsed<appliedAt) appliedAt=0
+    return guide.elapsed-Math.max(guide.from,first,appliedAt)
+  }
+
+  // Follow the camera's clock. Seeking on resume also covers a late decode,
+  // returning from a background tab, or enabling sound partway through.
+  function syncShow(guide) {
+    const songTime=customTime(guide)
+    const song=songTime===null ? null : custom
+    const seconds=songTime ?? guide.lanternTime ?? guide.showTime
+    const score=song?.buffer ?? scores[guide.lanternTime===null?'ember':'wishes']
+    const start=song?.offset??0
+    if(!ctx || !score || seconds===null || (!song?.loop && start+seconds>=score.duration) || paused || document.hidden) {
+      stopMusic()
+      return
+    }
+    const now=ctx.currentTime
+    if(track && (track.source.buffer!==score || Math.abs(now-track.start-seconds)>.32)) stopMusic()
+    if(!track) {
+      const source=ctx.createBufferSource(), level=ctx.createGain()
+      source.buffer=score
+      level.gain.value=0
+      source.connect(level).connect(master)
+      const elapsed=seconds<.12 ? 0 : seconds
+      source.loop=!!song?.loop
+      source.loopStart=start
+      source.loopEnd=score.duration
+      source.start(now,start+elapsed%(score.duration-start))
+      track={source,level,start:now-elapsed,volume:-1}
+    }
+    if(track.volume!==levels.music) {
+      track.volume=levels.music
+      track.level.gain.setTargetAtTime(track.volume,now,.06)
+    }
+  }
+
+  function update(viewY,shade,freeze) {
+    if(paused!==freeze) { paused=freeze; state() }
+    if(ctx && !paused) {
+      const target=(.64-.31*viewY-.21*shade)*levels.ocean*(track && levels.music>0 ? .5 : 1)
+      if(Math.abs(target-sea.gain.value)>.002) sea.gain.setTargetAtTime(target,ctx.currentTime,.12)
+    }
+  }
+  return {unlock,play,firework,syncShow,update,clearPlayback,setupMusic,
+    get fullTourMusic(){return custom?.scope==='tour'},
+    restart() { appliedAt=0; clearPlayback() },
+    musicReady(name){return !ctx || muted || !levels.music || (ctx.currentTime>0 && (!!custom || !!scores[name]))}
+  }
+}

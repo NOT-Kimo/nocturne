@@ -1,0 +1,276 @@
+import { shootingStars } from './controls.js'
+import { lens } from './lens.js'
+import { trawler } from './vessel.js'
+import { soundscape } from './sound.js'
+import { tour } from './tour.js'
+import * as THREE from 'three'
+import { makeNoise, makeSea, oceanGrid, surfaceHit } from './fields.js'
+import { makeStars, boatLamps, makeGhost } from './lights.js'
+import shared from './shared.glsl'
+import { makeAtmosphere } from './atmosphere.js'
+import moonCode from './moon.glsl'
+import waterVertex from './water.vert.glsl'
+import waterCode from './water.glsl'
+import { navigation } from './navigation.js'
+import { makeMeteors } from './meteors.js'
+import { makeFireworks } from './fireworks.js'
+import { makeLanterns } from './lanterns.js'
+
+const canvas = document.querySelector('canvas')
+// On software WebGL, reserve multisampling for the close-up lens pass.
+// Resolve the broad, low-frequency sky once and keep the native still frame.
+function softwareRasterizer() {
+  const probe=document.createElement('canvas').getContext('webgl2')
+  if(!probe) return false
+  const info=probe.getExtension('WEBGL_debug_renderer_info')
+  const cpu=info && /SwiftShader|llvmpipe|Software Rasterizer/i.test(probe.getParameter(info.UNMASKED_RENDERER_WEBGL))
+  probe.getExtension('WEBGL_lose_context')?.loseContext()
+  return cpu
+}
+const software=softwareRasterizer()
+const gl = canvas.getContext('webgl2',{alpha:false,antialias:!software,powerPreference:'high-performance'})
+if(!gl) {
+  canvas.hidden = true
+  document.querySelector("nav").hidden=true
+  document.querySelector('p').hidden = false
+} else {
+  createScene()
+}
+
+function createScene() {
+  const renderer = new THREE.WebGLRenderer({ canvas, context:gl })
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(44,1,2.8,15000)
+  const home = { fov:44, pitch:Math.atan(.785*Math.tan(Math.PI*44/360)), yaw:0 }
+  function initialRay(x,y) {
+    const t=Math.tan(home.fov*Math.PI/360)
+    return new THREE.Vector3((x-.5)*32/9*t,(.5-y)*2*t,-1).normalize()
+      .applyAxisAngle(new THREE.Vector3(1,0,0),home.pitch)
+  }
+  const dir = initialRay(.483,.352)
+  const radius = .00897
+  const events = Array.from({length:6},()=>new THREE.Vector4(0,0,0,0))
+  const flow=events.map(()=>new THREE.Vector4())
+  const uniforms = {
+    uFlow:{value:flow}, uSignal:{value:0},
+    uTime:{value:0}, uClock:{value:0}, uZoom:{value:0}, uView:{value:new THREE.Vector2()}, uPixel:{value:0},
+    uMoon:{value:dir}, uRadius:{value:radius}, uBoat:{value:new THREE.Vector3()},
+    uOpen:{value:1}, uEclipse:{value:0}, uShadow:{value:-3.},
+    uNoise:{value:makeNoise()}, uSea:{value:makeSea()}, uRipples:{value:events}
+  }
+  const expose=lens(renderer,uniforms)
+  const sky = makeAtmosphere(renderer,uniforms,software)
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(9300*radius,96,64),new THREE.ShaderMaterial({
+    uniforms, vertexShader:`varying vec3 vNormal;
+      void main(){
+        vNormal=normal;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:shared+moonCode
+  }))
+  const ocean = new THREE.Mesh(oceanGrid(), new THREE.ShaderMaterial({
+    uniforms,vertexShader:shared+waterVertex,fragmentShader:shared+waterCode
+  }))
+  ocean.frustumCulled = false
+  const {boat,prepare} = trawler(uniforms,renderer,boatLamps)
+  const meteors = makeMeteors(uniforms)
+  const fireworks=makeFireworks(uniforms,(target,kind,size)=>{
+    sounds.firework(pan(target.clone().sub(camera.position).normalize()),kind,size)
+  })
+  const reachesWater=shootingStars()
+  scene.add(sky.screen,moon,ocean,boat,meteors,fireworks,makeStars(uniforms,initialRay),makeGhost(uniforms))
+
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  let time=0, intro=motion.matches ? 5:0, paused=false, oceanTime=0
+  let eclipse=Infinity, eclipseSpeed=1, nextEvent=0
+  const smooth = THREE.MathUtils.smoothstep
+  const sounds=soundscape()
+  let signal=-100, lastStroke=-1
+  function pan(ray) {
+    const local=ray.clone().applyQuaternion(camera.quaternion.clone().invert())
+    const scale=Math.max(.07,Math.tan(camera.fov*Math.PI/360)*camera.aspect)
+    return THREE.MathUtils.clamp(local.x/scale,-.88,.88)
+  }
+  function ripple(p,power=1,previous=null,stroke=false) {
+    const slot=nextEvent++%events.length
+    const distance=p.distanceTo(camera.position)
+    const size=Math.max(.46,distance*.054*Math.min(1.25,Math.tan(camera.fov*Math.PI/360)/.4))
+    events[slot].set(p.x,p.z,time,size*(stroke ? .58 : 1)*Math.sqrt(power))
+    const direction=previous ? p.clone().sub(previous).setY(0).normalize() : new THREE.Vector3()
+    flow[slot].set(direction.x,direction.z,power,stroke?1:0)
+    if(!stroke || time-lastStroke>.38) {
+      const heavy=power>1.19
+      sounds.play(heavy?'splash':'drop',pan(p.clone().sub(camera.position).normalize()),
+        (stroke ? .15 : heavy ? .88 : .33)*Math.sqrt(power),1.13-.16*power+Math.random()*.07)
+      lastStroke=time
+    }
+  }
+  const boatRay=()=>boat.position.clone().add(new THREE.Vector3(0,2.9,0)).sub(camera.position).normalize()
+  const isBoat=ray=>ray.angleTo(boatRay())<Math.max(.010,17*2*Math.tan(camera.fov*Math.PI/360)/canvas.clientHeight)
+  function horn() {
+    if(time-signal<3.8) return
+    signal=time
+    sounds.play('horn',pan(boatRay()),.79)
+  }
+  function darken() {
+    if(eclipse>=13) {
+      eclipse=0
+      eclipseSpeed=1
+      sounds.play('eclipse',pan(dir)*.26,.88,.91)
+    } else eclipseSpeed*=-1
+  }
+  function touch(ray,power=1,other=null,gesture='tap') {
+    paused=false
+    sounds.update(ray.y,uniforms.uEclipse.value,false)
+    if(gesture==='firework') return fireworks.single(time,camera,ray)
+    const stroke=gesture==='wake'
+    if (!stroke && dir.angleTo(ray) < Math.max(radius*1.45, 23*camera.getFilmHeight()/camera.getFocalLength()/canvas.clientHeight)) {
+      darken()
+    } else if(!stroke && isBoat(ray)) {
+      horn()
+    } else if(ray.y<-.002) {
+      const atSurface=v=>surfaceHit(camera.position,v,uniforms.uSea.value,oceanTime)
+      ripple(atSurface(ray),power,other&&atSurface(other),stroke)
+    } else {
+      sounds.play('meteor',pan(ray),.78,.98-.09*power)
+      const from=camera.position.clone().addScaledVector(ray,210)
+      const impact=reachesWater() ? p=>ripple(p,Math.min(1.95,1.03+.54*power),from) : null
+      meteors.summon(camera,ray,time,impact,other,power)
+    }
+  }
+  function reset(frozen=false){
+    eclipse=Infinity
+    for(const event of events) event.w=0
+    meteors.reset()
+    fireworks.reset()
+    paused=frozen
+    signal=-100
+  }
+  let last=performance.now(), prepareUntil=0, resuming=false
+  const guide=tour(camera,home,dir,{
+    pause(state) {
+      paused=state
+      resuming=!state
+      sounds.update(0,0,state)
+    },
+    begin() {
+      reset()
+      sounds.restart()
+      sounds.unlock()
+      last=performance.now()
+      prepareUntil=last+600
+    },
+    stopShow:fireworks.reset,
+    seek(at,showTime) {
+      reset(!guide.playing)
+      sounds.clearPlayback()
+      if(at>=33 && at<46) {
+        eclipse=at-33
+        eclipseSpeed=1
+      }
+      if(at>=22.3 && at<31) signal=time-(at-22.3)
+      if(showTime!==null) fireworks.restore(time,camera,showTime)
+    },
+    boatBearing() {
+      const d=boatRay()
+      return [Math.atan2(-d.x,-d.z), Math.asin(d.y)]
+    },
+    cue(event,late,...args) {
+      if(event==='firework') return fireworks.cue(time-late,camera,...args)
+      if(event==='eclipse') return darken()
+      if(event==='horn') return horn()
+      const [x,y]=args
+      const ray=new THREE.Vector3(x*2-1,1-y*2,.5).unproject(camera).sub(camera.position).normalize()
+      touch(ray,event==='pool'?1.12:1)
+    }
+  })
+  const view=navigation(camera,canvas,home,touch,()=>{paused=!paused},reset,dir,guide,sounds.unlock,isBoat)
+  const lanterns=makeLanterns(uniforms,guide,canvas)
+  sounds.setupMusic(guide)
+  scene.add(lanterns)
+  let forceFrame=true, moving=false, settled=0
+  function resize() {
+    const w=canvas.clientWidth, h=canvas.clientHeight
+    if(!w || !h) return
+    forceFrame=true
+    const scale=Math.min(window.devicePixelRatio,2,Math.sqrt((moving ? 540000 : 3500000)/(w*h)))
+    renderer.setSize(Math.round(w*scale), Math.round(h*scale),false)
+    renderer.getDrawingBufferSize(uniforms.uView.value)
+    camera.aspect=w/h
+    camera.updateProjectionMatrix()
+  }
+  resize()
+  new ResizeObserver(resize).observe(canvas)
+  canvas.addEventListener('webglcontextrestored',()=>{ forceFrame=true })
+  document.addEventListener('visibilitychange',()=>{ last=performance.now() })
+  function render() {
+    requestAnimationFrame(render)
+    // Frame timestamps can predate a file decode or a dialog closing. Start
+    // from the actual playback instant, the same one used by Web Audio.
+    const now=performance.now()
+    if(resuming) {
+      last=now
+      resuming=false
+    }
+    // Give the first piano note time to decode on a cold start. A failed
+    // audio device or slow decoder must never block the show.
+    const part=guide.lanternTime===null?'ember':'wishes'
+    const position=guide.lanternTime ?? guide.showTime
+    const preparing=position===0 || (guide.elapsed===0 && sounds.fullTourMusic)
+    if(preparing && prepareUntil) {
+      last=now
+      if(sounds.musicReady(part) || now>=prepareUntil) prepareUntil=0
+    }
+    const timed=position!==null || (guide.engaged && sounds.fullTourMusic)
+    const dt=Math.min(timed ? 1 : .18,Math.max(0,(now-last)/1000))
+    last=now
+    if(!paused) {
+      time+=dt
+      intro+=dt
+      oceanTime+=motion.matches ? dt*.1 : dt
+      eclipse+=dt*eclipseSpeed
+      if (eclipse<0) {
+        eclipse=Infinity
+        eclipseSpeed=1
+      }
+    }
+    const t=oceanTime
+    boat.position.set(98+Math.sin(t*.006)*16,.09*Math.cos(t*1.11)+.048*Math.sin(.79*t),-856)
+    boat.rotation.set(.034*Math.sin(t*1.42)+.024*Math.sin(t*.52),-.19+.06*Math.sin(.21*t),.019*Math.cos(t*1.46)+.012*Math.sin(t*.86))
+    const changed=view.update(dt)
+    if(software) {
+      settled=changed ? 0 : settled+dt
+      if(changed && !moving || moving && settled>.32) {
+        moving=changed
+        resize()
+      }
+    }
+    sounds.update(Math.sin(camera.rotation.x),uniforms.uEclipse.value,paused)
+    if(!preparing || !prepareUntil) sounds.syncShow(guide)
+    if(paused && !changed && !forceFrame) return
+    uniforms.uTime.value=t
+    uniforms.uClock.value=time
+    uniforms.uOpen.value=smooth(intro,0,1.95)
+    const open=uniforms.uOpen.value
+    const shadow=2.42*(smooth(eclipse,0,5.3)+smooth(eclipse,7.7,13)-1)
+    uniforms.uShadow.value=shadow
+    uniforms.uEclipse.value=1.-smooth(Math.abs(shadow),.04,2.28)
+    uniforms.uZoom.value=1.-smooth(camera.fov,6,34)
+    uniforms.uPixel.value=2*Math.tan(camera.fov*Math.PI/360)/uniforms.uView.value.y
+    uniforms.uRadius.value=radius*(.66+.34*open)
+    moon.scale.setScalar(uniforms.uRadius.value/radius)
+    moon.position.copy(camera.position).addScaledVector(dir,9300)
+    uniforms.uSignal.value=Math.exp(-Math.max(0,time-signal)*.88)*(.56+.44*Math.sin((time-signal)*8))
+    uniforms.uBoat.value.copy(boat.position)
+    for (const event of events) if(time-event.z>7.6) event.w=0
+    meteors.update(time)
+    fireworks.update(time)
+    lanterns.update(guide.lanternTime,camera)
+    prepare(camera)
+    sky.draw(camera, forceFrame || changed || open<1 || eclipse<13)
+    expose(scene,camera)
+    forceFrame=false
+  }
+  requestAnimationFrame(render)
+}
+

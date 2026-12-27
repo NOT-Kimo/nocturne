@@ -1,0 +1,54 @@
+# Nocturne
+
+[Watch Nocturne](https://not-kimo.github.io/nocturne/)
+
+Explore a moonlit sea, watch fireworks over the water and release a wish among a thousand floating lanterns. Nocturne runs in a WebGL 2 browser. All imagery is procedural. For offline viewing, [build the project](#build) and open `dist/index.html`. The single file includes Three.js and the soundtrack.
+
+## Watch or explore
+
+- Press Play or **T** for the looping 3-minute, 14-second tour. After 88 seconds of exploring the sea, the fireworks play for 42 seconds and the lanterns for another 64. Press Play again to pause or resume. Drag, pinch or tap the scene to take the camera back. Home or **R** restores the opening composition.
+- Use the timeline at the top to jump to **Sea**, **Boat**, **Eclipse**, **Aurora**, **Fireworks** (1:28) or **Lanterns** (2:10). Drag to any point, even while paused. With the slider focused, Left and Right skip 5 seconds or 10 with Shift. The shorter shows have their own timelines.
+- Press the fireworks button or **W** to start with the fireworks and continue into the lanterns. Press the lantern button or **L** to start directly with the lanterns. Both shortcuts play the selected sequence once and return to moonlight. **Space** pauses or resumes. During either scene, press its own button or shortcut to stop it.
+- Select **Make a wish** during the lantern scene. Playback pauses while you write up to 100 characters. Choose **Release lantern** or press Enter to send your words up with a light, or press Escape to cancel. Nocturne keeps your wish in memory only and discards it after the lantern fades. You can release another wish after 12 seconds, until the final 12 seconds of the scene.
+- To launch a single firework, **Shift-click** the sky or hold still on the sky for about 0.6 seconds and release. Dragging after the hold still aims a shooting star.
+- Press the letterbox button or **C** to toggle black bars at the top and bottom. The whole view fits between the bars, including in fullscreen. The browser remembers this setting when storage is available.
+- The first interaction with the scene or the Play button starts the ocean sounds. The speaker button or **M** mutes or restores the entire mix. Hover over the speaker or tap it to adjust **Ocean ambience** (55% by default) and **Show music** (75%). Set both to zero with the speaker on to hear just the effects. Individual fireworks play without music.
+- The shooting-star button opens three choices. **1 — Random** gives each new star an equal chance of reaching the sea or burning up. **2 — Hit water** always produces a splash. **3 — Burn up** ends the trail in a fading shower of sparks above the sea. Press the corresponding number key for a shortcut. The choice applies to both the tour and stars you launch yourself. Stars already in flight keep their course.
+- The browser remembers the shooting-star mode and both sound levels when local storage is available. Press Escape to close a control.
+- Drag to turn, scroll or pinch to zoom, or use the arrow and plus/minus keys. Double-click or double-tap to return home. **F** toggles fullscreen where the browser permits it. Space pauses the animation.
+- Tap the moon to start the eclipse, then tap again to reverse it. The fishing boat answers a tap with its horn.
+- Tap the sky for a meteor or the sea for bioluminescence. Hold for about 0.6 seconds before dragging, or use Shift-drag, to aim a meteor or draw a wake. The gesture responds to hold time, travel speed and pointer pressure when available.
+- Enter touches the centre of the view. Reduced motion skips the opening growth and slows the ocean and sky. The guided tour only starts on request.
+
+## Play your music
+
+1. Select the **music note** beside the speaker, then **Choose audio file**. Use an MP3, WAV or another format your browser can decode.
+2. Drag the start slider or type minutes and seconds (for example, `1:20`) or total seconds (`80`). **Preview** plays from that point.
+3. Choose the entire tour, fireworks and lanterns together, or either scene individually. Turn off **Loop from the selected point** to let the track end naturally.
+4. Select **Use song**. Start playback with **T**, **W** or **L**. If you were already watching a selected scene, the song starts at the chosen point when you return. Skipping through the show moves the song with it. The speaker's **Show music** slider controls the volume.
+
+For example, choose **Fireworks + lanterns** to start the song with the first launch and keep it playing through the lanterns. Outside the selected scenes the usual soundtrack plays. The file stays in memory in this tab. Choose **Use original music** or reload the page to remove it.
+
+## Build
+
+Use Node.js 22 or newer and npm. Run `npm ci` followed by `npm run build` to produce a single HTML document. Run `npm run dev` to serve it at `http://localhost:3000`. Refresh the browser after edits. No build tools or server are needed to view the finished HTML.
+
+## GitHub Pages
+
+In the repository, open **Settings → Pages** and choose **GitHub Actions** as the source. Push to `main` or run **Actions → Publish Nocturne → Run workflow**. The workflow builds the site and deploys only `dist/`. Open the deployment link in the workflow summary to visit the site.
+
+Visitors can choose their own music and write wishes. Both stay in their browser tab.
+
+## Inside the scene
+
+- `src/main.js` coordinates the render passes, interaction events, camera and scene clock. `navigation.js` handles gestures and inertia. `tour.js` contains the camera path. `show.js` schedules launches by working backwards from each burst's musical cue.
+- `playback.js` controls the timeline and chapters. `music.js` manages local audio selection, cueing and preview. `sound.js` keeps playback synchronized with the tour.
+- `fireworks.js` and `fireworks.vert.glsl` animate rising shells, rings, spherical bursts and trailing willows. Each shell also supplies a bearing, width and color to the water shader for the reflections.
+- `lanterns.js` draws 1,000 paper lanterns and their halos using instanced geometry. `paper.glsl` shades the folds, ribs and flame. The lanterns drift on different currents and light the waves through a shared texture of brightness along the horizon.
+- `fields.js` synthesizes 164 wave harmonics and uses the same displacement data to locate contacts. The water shaders handle surface motion, reflection, occlusion in wave troughs, bioluminescence and damped displacement.
+- `atmosphere.js`, `sky.glsl`, `moon.glsl` and `lights.js` render the cloud layers, moon, stars, the Milky Way, aurora and optical glow. `controls.js` manages the star and ambience preferences. `meteors.js` calculates the flight path, flare, sparks and water impacts in world coordinates.
+- `vessel.js` builds the hull, pilot house, mast and rigging. Each cabin pane sits in its own opening, with a steady glow that follows the boat. A reflected camera captures the moving vessel for the sea shader. The directional shadow camera uses a 2048 × 2048 map. `lens.js` resolves a depth buffer and applies a depth-dependent blur at long focal lengths.
+- The accelerated renderer requests multisample antialiasing. The close-up render target uses up to four samples per pixel. Software WebGL reserves multisampling for the close-ups and lowers resolution during camera motion. Hardware acceleration is recommended.
+- `sound.js` crossfades the sea ambience, synchronizes the two original pieces *Ember* and *Wishes* to the show clock and positions effects across the stereo field. The embedded audio in `src/audio` was generated with Sound, edited and encoded as MP3. The shells combine a launch thump, delayed reports, rolling echoes and crackling tails.
+
+The bundle includes Three.js and its MIT license. esbuild is used during the build.
