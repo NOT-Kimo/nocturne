@@ -24,47 +24,45 @@ export function makeNoise() {
   return tile(data, 256)
 }
 
-// A periodic, wind-driven wave packet. Store both derivatives and height
-// so the vertex displacement and the reflected light use the same surface.
+// Fine capillary detail. Filter a random height field along and across
+// the wind, then differentiate it. Wrap the convolution at both tile edges.
 export function makeSea() {
-  const n = 256, tau = 2*Math.PI, rand = randomSource(1407)
-  const height = new Float32Array(n*n)
-  const sx = new Float32Array(n), cx = new Float32Array(n)
-  for (let i=0; i<164; ++i) {
-    const angle = (rand() + rand() - 1) * 1.72
-    const k = 4.7 + rand()**1.88 * 32
-    const kx = Math.round(Math.sin(angle)*k), ky = Math.round(Math.cos(angle)*k)
-    const amp = (6/k)**1.42, phase = rand()*tau
-    for (let x=0; x<n; ++x) {
-      sx[x] = amp * Math.sin(kx*x*tau/n + phase)
-      cx[x] = amp * Math.cos(kx*x*tau/n + phase)
+  const n=512, rand=randomSource(1407)
+  const noise=Float32Array.from({length:n*n},()=>rand()-.5)
+  function filter(input,sigma) {
+    const output=new Float32Array(n*n)
+    const radius=Math.ceil(3*sigma)
+    // Transpose as we go, so the second pass filters the other axis.
+    for(let j=-radius;j<=radius;j++) {
+      const weight=Math.exp(-.5*(j/sigma)**2)
+      for(let y=0;y<n;y++) for(let x=0;x<n;x++)
+        output[x*n+y]+=weight*input[y*n+((x+j+n)%n)]
     }
-    for (let y=0; y<n; ++y) {
-      const a = Math.cos(ky*y*tau/n), b = Math.sin(ky*y*tau/n)
-      for (let x=0; x<n; ++x) height[n*y+x] += a*sx[x]+b*cx[x]
-    }
+    return output
   }
-  let sum = 0
-  for (let h of height) sum += h*h
-  const scale = n / Math.sqrt(sum)
-  const packed = new Uint8ClampedArray(n*n*4)
-  for (let y=0; y<n; ++y) for (let x=0; x<n; ++x) {
-    const i = n*y+x
-    const dx = height[n*y+(x+1)%n] - height[n*y+(x+n-1)%n]
-    const dy = height[(i+n)%(n*n)] - height[(i+n*n-n)%(n*n)]
-    packed[i*4] = 128+dx*scale*n*.25
-    packed[i*4+1] = 128+dy*scale*n*.25
-    packed[i*4+2] = 128+height[i]*scale*34
-    packed[i*4+3] = 255
+  const h=filter(filter(noise,5.9),2.8)
+  let mean=0, variance=0
+  for(const y of h) mean+=y/h.length
+  for(const y of h) variance+=(y-mean)**2/h.length
+  const scale=1/Math.sqrt(variance)
+  const packed=new Uint8ClampedArray(h.length*4)
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++) {
+    const i=y*n+x
+    const dx=h[y*n+(x+1)%n]-h[y*n+(x+n-1)%n]
+    const dz=h[(i+n)%h.length]-h[(i+h.length-n)%h.length]
+    packed[i*4]=128+dx*scale*48
+    packed[i*4+1]=128+dz*scale*42
+    packed[i*4+2]=128+(h[i]-mean)*scale*33
+    packed[i*4+3]=255
   }
-  const texture = tile(new Uint8Array(packed.buffer), n)
-  texture.anisotropy = 4
+  const texture=tile(new Uint8Array(packed.buffer),n)
+  texture.anisotropy=8
   return texture
 }
 
 export function oceanGrid() {
   // Logarithmic spacing reserves the highest tessellation for nearby crests.
-  const sectors = 384, rings = 132
+  const sectors = 512, rings = 224
   const coords = [], faces = []
   for (let i=0; i<=rings; i++) {
     const radius = Math.expm1(i/rings * Math.log(2201)) * 3
@@ -82,27 +80,52 @@ export function oceanGrid() {
   return geometry
 }
 
-// Match the vertex shader's two long waves when picking the surface. The
-// source texels are already in memory, so a touch never stalls for a GPU read.
-export function surfaceHit(origin, ray, texture, time) {
-  const {width:n,data}=texture.image
-  const sample=(x,y)=>{
-    const u=(x-Math.floor(x))*n-.5, v=(y-Math.floor(y))*n-.5
-    const i=Math.floor(u), j=Math.floor(v)
-    const texel=(i,j)=>data[((j+n)%n*n+(i+n)%n)*4+2]/255-.5
-    const mix=THREE.MathUtils.lerp
-    return mix(mix(texel(i,j),texel(i+1,j),u-i),mix(texel(i,j+1),texel(i+1,j+1),u-i),v-j)
+// Gerstner swells. Pack wave vector, amplitude and phase for the vertex
+// shader. Deep water dispersion makes the long swells outrun the short chop.
+export function makeSwells() {
+  const rand=randomSource(2917)
+  const waves=Array.from({length:20},(_,i)=>{
+    const wavelength=73*Math.pow(.874,i)
+    const k=2*Math.PI/wavelength
+    const heading=(rand()-.5)*1.05+(i%3===2?-.72:.5)
+    const amplitude=(.017+.017*rand())/k
+    const wave=new THREE.Vector4(k*Math.sin(heading),k*Math.cos(heading),amplitude,0)
+    return {wave,k,phase:rand()*Math.PI*2,omega:Math.sqrt(9.81*k)}
+  })
+  function update(time) {
+    for(const w of waves) w.wave.w=w.phase-w.omega*time
   }
-  const point=new THREE.Vector3()
-  let distance=-origin.y/ray.y
-  if(distance<0 || !Number.isFinite(distance)) return origin.clone()
-  for(let i=0;i<4;i++){
-    const {x,z}=point.copy(origin).addScaledVector(ray,distance)
-    const a=sample(x/290+time*.0009,z/290+time*.0039)
-    const b=sample((x*.8-z*.6)/107-time*.0012,(x*.6+z*.8)/107+time*.006)
-    const fade=1-THREE.MathUtils.smoothstep(Math.hypot(x-origin.x,z-origin.z),170,1050)
-    const height=(2.18*a+.81*b)*fade
-    distance=THREE.MathUtils.lerp(distance,(height-origin.y)/ray.y,.58)
+  // Invert the horizontal displacement before intersecting a touch ray
+  // with the water. No readback from the GPU is required.
+  function heightAt(x,z,range) {
+    let u=x,v=z,y
+    for(let j=0;j<3;j++) {
+      let dx=0,dz=0
+      y=0
+      for(const {wave:w,k} of waves) {
+        const angle=w.x*u+w.y*v+w.w
+        const a=w.z*(1-THREE.MathUtils.smoothstep(range*k,16,44))
+        const offset=.88*a*Math.cos(angle)/k
+        dx+=w.x*offset
+        dz+=w.y*offset
+        y+=a*Math.sin(angle)
+      }
+      u=x-dx
+      v=z-dz
+    }
+    return y
   }
-  return point.copy(origin).addScaledVector(ray,distance)
+  function hit(origin,ray) {
+    const point=new THREE.Vector3()
+    let distance=-origin.y/ray.y
+    if(distance<0 || !Number.isFinite(distance)) return origin.clone()
+    for(let i=0;i<5;i++) {
+      const {x,z}=point.copy(origin).addScaledVector(ray,distance)
+      const height=heightAt(x,z,Math.hypot(x-origin.x,z-origin.z))
+      distance=THREE.MathUtils.lerp(distance,(height-origin.y)/ray.y,.69)
+    }
+    return point.copy(origin).addScaledVector(ray,distance)
+  }
+  update(0)
+  return {values:waves.map(w=>w.wave),update,hit}
 }

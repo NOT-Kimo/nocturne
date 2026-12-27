@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#050508">
   <title>Nocturne · Moonlit Sea</title>
-  <meta name="description" content="Explore a moonlit sea, watch fireworks over the waves and send a wish into a sky full of lanterns. Play the tour with the original score or your own music.">
+  <meta name="description" content="Watch a meteor shower over a moonlit sea, celebrate with fireworks, release a lantern and stay for sunrise. Play the tour with the original score or your own music.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308090d' rx='8'/%3E%3Ccircle cx='16' cy='13' r='6' fill='%23ffead7'/%3E%3Cpath d='M6 23h20M12 26h8' stroke='%23d9b697'/%3E%3C/svg%3E">
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
@@ -16,6 +16,7 @@
     .cinematic main { background:#000 }
     .cinematic canvas { position:absolute; top:12%; height:76% }
     nav { display:flex; align-items:center; gap:2px; position:absolute; bottom: max(14px, env(safe-area-inset-bottom)); right: max(16px, env(safe-area-inset-right)); opacity:.72; transition:opacity 1.6s }
+    .daybreak nav { background:#24162a85; border-radius:26px; box-shadow:0 0 12px #24162a20 }
     nav:hover, nav:has(:focus-visible), .awake nav { pointer-events:auto; opacity:1; transition-duration:.4s }
     button { display:grid; place-items:center; padding:0; color:#fff5e7; background:transparent; opacity:.79; border:none; width:44px; height:44px; border-radius:50%; cursor:pointer; transition:opacity .3s, background .3s; }
     button:hover, button:focus-visible { opacity:1; background:#e4e1ff10 }
@@ -29,8 +30,8 @@
     #tour .progress { stroke:#ffdaae; transform:rotate(-90deg); transform-origin:center }
     [aria-pressed=true] .off,[aria-pressed=false] .on { display:none }
     #fireworks svg { width:23px; height:23px }
-    #lanterns svg { width:22px; height:22px }
-    #lanterns[aria-pressed=true], #fireworks[aria-pressed=true], #cinema[aria-pressed=true] { color:#ffd39e; background:#ffcf921a; opacity:1 }
+    #shower svg, #sunrise svg, #lanterns svg { width:22px; height:22px }
+    #shower[aria-pressed=true], #sunrise[aria-pressed=true], #lanterns[aria-pressed=true], #fireworks[aria-pressed=true], #cinema[aria-pressed=true] { color:#ffd39e; background:#ffcf921a; opacity:1 }
     #wish, #release { border-radius:28px; width:auto; font:14px system-ui,sans-serif; padding:0 19px; letter-spacing:.02em }
     #wish { position:absolute; left:50%; transform:translateX(-50%); bottom:max(16px,env(safe-area-inset-bottom)); display:flex; gap:8px; align-items:center; border:1px solid #ffdca95c; background:#160e08ba; color:#ffdfae; transition:opacity .6s }
     #wish[hidden] { display:none }
@@ -45,7 +46,7 @@
     dialog small { font:12px/1.5 system-ui,sans-serif; color:#d7c5b3 }
     #release { margin-top:20px; width:100%; background:#ffdbac; color:#261408; opacity:1 }
     #release:disabled { opacity:.48; cursor:default }
-    #timeline { position:absolute; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:min(490px,96vw); padding:5px 12px 7px; color:#ffecd2; font:12px system-ui,sans-serif; font-variant-numeric:tabular-nums; background:#100e0cc2; border:1px solid #ffdfb520; border-radius:18px; backdrop-filter:blur(12px); transition:opacity 1.4s }
+    #timeline { position:absolute; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:min(560px,96vw); padding:5px 12px 7px; color:#ffecd2; font:12px system-ui,sans-serif; font-variant-numeric:tabular-nums; background:#100e0cc2; border:1px solid #ffdfb520; border-radius:18px; backdrop-filter:blur(12px); transition:opacity 1.4s }
     .touring:not(.awake) #timeline:not(:hover):not(:has(:focus-visible)) { opacity:.10 }
     #timeline:hover, #timeline:has(:focus-visible) { transition-duration:.2s }
     @media(hover:none) { .touring:not(.awake) #timeline:not(:active) { opacity:.16; transition-duration:1.4s } }
@@ -76,13 +77,13 @@
     #music-editor .repeat { display:flex; align-items:center; gap:6px; margin:15px 0; font-size:13px }
     #music-editor #preview { height:36px }
     #music-editor #song-position { font-variant-numeric:tabular-nums; font-size:12px; opacity:.86 }
-    @media(max-width:450px) {
+    @media(max-width:550px) {
       #timeline { font-size:11px; padding:4px 5px }
       #timeline button { padding:0 4px }
       #timeline #chapters { flex-wrap:wrap }
     }
     #dismiss { position:absolute; top:13px; right:13px }
-    @media(min-width:601px) and (max-width:1050px) { #wish { bottom:75px } }
+    @media(min-width:601px) and (max-width:1220px) { #wish { bottom:75px } }
     .touring:not(.awake) nav:not(:hover):not(:has(:focus-visible)) { opacity:.22 }
     nav:has(.panel:not([hidden])) { opacity:1!important }
     .panel { position:absolute; right:0; bottom:calc(100% + 8px); font:13px/1.4 system-ui,sans-serif; color:#fff1e0; border:1px solid #ffe2bf32; border-radius:16px; background:#0c0d11e8; backdrop-filter:blur(14px); box-shadow:0 6px 34px #0007; padding:13px; min-width:212px }
@@ -106,14 +107,18 @@
       #timeline { top:calc(max(10px,env(safe-area-inset-top)) + 54px) }
       .panel { bottom:auto; top:calc(100% + 8px) }
       nav { top:max(10px,env(safe-area-inset-top)); bottom:auto; right:9px; gap:0; max-width:calc(100% - 18px) }
-      nav > button { min-width:0 }
+      nav > button, nav > div:has(#sound) { min-width:0; flex:1 1 44px }
+      nav #tour { flex-basis:48px }
+      nav #sound { width:100% }
+      nav #tour svg { width:min(8vw,34px); height:auto }
+      nav > button { border-radius:16px }
     }
     p { text-align:center; color:#e2d4be; font:16px/1.6 system-ui; margin:44vh 6vw }
   </style>
 </head>
 <body>
   <main aria-label="Nocturne">
-    <canvas tabindex="0" aria-label="Interactive moonlit sea. Drag or press arrow keys to look around. Pinch, scroll or use plus and minus to zoom. Touch the moon for an eclipse, the sky for a meteor, or the water for ripples. Shift-click the sky for a firework. Home returns to the original view. Space pauses motion. T starts the guided tour. W starts fireworks. L starts floating lanterns. C toggles cinematic bars. M toggles sound. Keys 1, 2 and 3 choose random, water or sky for shooting stars."></canvas>
+    <canvas tabindex="0" aria-label="Interactive moonlit sea. Drag or press arrow keys to look around. Pinch, scroll or use plus and minus to zoom. Touch the moon for an eclipse, the sky for a meteor, or the water for ripples. Shift-click the sky for a firework. Home returns to the original view. Space pauses motion. T starts the guided tour. S starts the meteor shower. D starts sunrise. W starts fireworks. L starts floating lanterns. C toggles cinematic bars. M toggles sound. Keys 1, 2 and 3 choose random, water or sky for shooting stars."></canvas>
     <div id="wish-text" dir="auto" aria-live="polite"></div>
     <button id="wish" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2Q12 12 22 12Q12 12 12 22Q12 12 2 12Q12 12 12 2ZM4 3v4M2 5h4"/></svg>Make a wish</button>
     <dialog aria-labelledby="wish-title">
@@ -157,6 +162,8 @@
           <select id="music-scope">
             <option value="tour">Entire tour</option>
             <option value="finale">Fireworks + lanterns</option>
+            <option value="shower">Meteor shower only</option>
+            <option value="sunrise">Sunrise only</option>
             <option value="fireworks">Fireworks only</option>
             <option value="lanterns">Lanterns only</option>
           </select>
@@ -178,6 +185,12 @@
           <path class="on" d="M15.5 13v10m5-10v10" stroke-width="2.4"/>
         </svg>
       </button>
+      <button id="shower" title="Play meteor shower (S)" aria-label="Play meteor shower" aria-keyshortcuts="S" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M17 2 5 14m17-8L11 17m-1-14L3 10m18 3-5 5"/>
+          <path d="M5 13q0 3-3 3 3 0 3 3 0-3 3-3-3 0-3-3Z M11 17v5M8.5 19.5h5"/>
+        </svg>
+      </button>
       <button id="fireworks" title="Play fireworks show (W) · Shift-click the sky for one firework" aria-label="Play fireworks show" aria-pressed="false" aria-keyshortcuts="W">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2v4m0 8v2m-8-6h4m8 0h4M6.4 4.4l2.8 2.8m5.6 5.6 2.8 2.8m0-11.2-2.8 2.8m-5.6 5.6-2.8 2.8M12 10h.01M12 19l-1 3"/>
@@ -188,6 +201,11 @@
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 5C5 1 19 1 19 5Q20 11 16 18Q12 20 8 18Q4 11 5 5Z M7.5 17Q12 15 16.5 17 M9 4Q8 9 10 14 M15 4Q16 9 14 14 M12 19v3"/>
           <path d="M12 10Q8.5 15 12 15Q15 15 12 10Z" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+      <button id="sunrise" title="Play sunrise (D)" aria-label="Play sunrise" aria-keyshortcuts="D" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 15h20M6.5 15a5.5 5.5 0 1 1 11 0M12 3v3M4.2 6.4l2 2M19.8 6.4l-2 2M2 11l2 .6M22 11l-2 .6M5 18h14M9 21h6"/>
         </svg>
       </button>
       <button id="stars" aria-label="Shooting stars" aria-controls="star-modes" aria-expanded="false">

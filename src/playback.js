@@ -3,7 +3,7 @@ export function timestamp(seconds) {
   return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
 }
 
-export function timeline(chapters,end,seek,pauseResume) {
+export function timeline(chapters,seek,pauseResume) {
   const panel=document.querySelector('#timeline')
   const range=document.querySelector('#seek')
   const played=document.querySelector('#played')
@@ -54,7 +54,7 @@ export function timeline(chapters,end,seek,pauseResume) {
   })
   return {
     position,
-    display(engaged,playing,from,time) {
+    display(engaged,playing,from,time,end) {
       panel.hidden=!engaged
       if(!engaged) return
       transport.setAttribute('aria-pressed',String(playing))
@@ -62,7 +62,7 @@ export function timeline(chapters,end,seek,pauseResume) {
       range.min=from
       range.max=end-.1
       document.querySelector('#runtime').textContent=timestamp(end-from)
-      links.forEach((link,i)=>link.hidden=chapters[i][0]<from)
+      links.forEach((link,i)=>link.hidden=chapters[i][0]<from || chapters[i][0]>=end)
       position(time)
     }
   }

@@ -10,6 +10,7 @@ export function makeAtmosphere(renderer, uniforms, software) {
   const pass=new THREE.WebGLRenderTarget(1,1,{
     type:hdr?THREE.HalfFloatType:THREE.UnsignedByteType, depthBuffer:false
   })
+  uniforms.uSkyView={value:pass.texture}
   const sky = new THREE.Mesh(new THREE.SphereGeometry(12500,48,24),
     new THREE.ShaderMaterial({uniforms,side:THREE.BackSide,depthWrite:false,
       vertexShader:`varying vec3 vRay;

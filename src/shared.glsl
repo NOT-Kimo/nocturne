@@ -1,5 +1,6 @@
 uniform sampler2D uNoise, uSea;
-uniform vec3 uMoon, uBoat;
+uniform vec3 uMoon, uBoat, uSun;
+uniform float uShower, uDawn, uDay;
 uniform float uRadius, uTime, uOpen, uEclipse, uShadow, uPixel, uZoom;
 uniform vec2 uView;
 

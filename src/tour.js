@@ -5,7 +5,13 @@ import { timeline } from './playback.js'
 const tau = 2*Math.PI
 const ease = x => x*x*(3-2*x)
 
-const finale=88, lanterns=finale+42, length=lanterns+64
+const shower=88, finale=shower+36, lanterns=finale+42, sunrise=lanterns+64, length=sunrise+52
+const scenes=[
+  {from:shower, until:finale, id:'shower', name:'meteor shower', key:'S'},
+  {from:finale, until:sunrise, id:'fireworks', name:'fireworks show', key:'W'},
+  {from:lanterns, until:sunrise, id:'lanterns', name:'floating lanterns', key:'L'},
+  {from:sunrise, until:length, id:'sunrise', name:'sunrise', key:'D'}
+]
 
 // Monotone Hermite interpolation carries angular velocity through the turn
 // without overshooting either a tracking shot or the horizon.
@@ -25,8 +31,7 @@ function heading(keys,i,u) {
 // logarithm of the focal scale so the telephoto approaches feel even.
 export function tour(camera, home, moon, actions) {
   const button = document.querySelector('#tour')
-  const fireworks = document.querySelector('#fireworks')
-  const lanternButton = document.querySelector('#lanterns')
+  const controls=scenes.map(({id})=>document.getElementById(id))
   const ring = button.querySelector('.progress')
   const azimuth=Math.atan2(-moon.x,-moon.z), altitude=Math.asin(moon.y)
   const events = [
@@ -42,25 +47,26 @@ export function tour(camera, home, moon, actions) {
     ...score.map(([time,...cue])=>[finale+time,'firework',...cue])
   ]
   let start, elapsed=0, index=0, playing=false, engaged=false
-  let solo=false, seeking=false
+  let end=length, solo=false, seeking=false
   const bar=timeline([[0,'Sea'],[16,'Boat'],[31,'Eclipse'],[48,'Aurora'],
-    [finale,'Fireworks'],[lanterns,'Lanterns']],length,seek,pauseResume)
-  const floating=()=>engaged && elapsed>=lanterns
-  const showing=()=>engaged && elapsed>=finale && !floating()
+    [shower,'Meteors'],[finale,'Fireworks'],[lanterns,'Lanterns'],[sunrise,'Sunrise']],seek,pauseResume)
+  const active=()=>engaged?scenes.findLast(part=>elapsed>=part.from):undefined
+  const sceneTime=id=>{const part=active();return part?.id===id?elapsed-part.from:null}
   function display() {
-    bar.display(engaged,playing,start?.[0]??0,elapsed)
+    bar.display(engaged,playing,start?.[0]??0,elapsed,end)
     button.setAttribute('aria-pressed',String(playing && !solo))
     const label=solo||!engaged?'Play guided tour':playing?'Pause guided tour':'Resume guided tour'
     button.title=label+' (T)'
     button.ariaLabel=label
     document.body.classList.toggle('touring',playing)
+    document.body.classList.toggle('daybreak',active()?.id==='sunrise')
     if(!engaged || solo) ring.setAttribute('stroke-dashoffset',1)
-    fireworks.setAttribute('aria-pressed',String(showing()))
-    fireworks.ariaLabel=showing()?'Stop fireworks show':'Play fireworks show'
-    fireworks.title=fireworks.ariaLabel+' (W) · Shift-click the sky for one firework'
-    lanternButton.setAttribute('aria-pressed',String(floating()))
-    lanternButton.ariaLabel=floating()?'Stop floating lanterns':'Play floating lanterns'
-    lanternButton.title=lanternButton.ariaLabel+' (L)'
+    controls.forEach((control,i)=>{
+      const {id,name,key}=scenes[i], on=active()===scenes[i]
+      control.setAttribute('aria-pressed',String(on))
+      control.ariaLabel=(on?'Stop ':'Play ')+name
+      control.title=control.ariaLabel+' ('+key+')'+(id==='fireworks'?' · Shift-click the sky for one firework':'')
+    })
   }
   function cancel() {
     if(!engaged) return
@@ -73,11 +79,13 @@ export function tour(camera, home, moon, actions) {
     actions.pause(!playing)
     display()
   }
-  function begin(from) {
+  function begin(from,until=length) {
     seeking=false
     solo=from!==0
+    end=until
     elapsed=from
-    index=from===lanterns ? events.length : solo ? events.length-score.length : 0
+    index=events.findIndex(([at])=>at>=from)
+    if(index<0) index=events.length
     const yaw=MathUtils.euclideanModulo(camera.rotation.y+Math.PI,tau)-Math.PI
     start=[elapsed,solo?tau+yaw:yaw,camera.rotation.x,camera.fov]
     engaged=playing=true
@@ -86,26 +94,24 @@ export function tour(camera, home, moon, actions) {
     display()
   }
   const toggle=()=>engaged && !solo ? pauseResume() : begin(0)
-  function show() {
-    if(!showing()) return begin(finale)
+  function select(part) {
+    if(active()!==part) return begin(part.from,part.until)
     cancel()
     actions.stopShow()
   }
-  const float=()=>floating() ? cancel() : begin(lanterns)
   button.addEventListener('click',toggle)
-  fireworks.addEventListener('click',show)
-  lanternButton.addEventListener('click',float)
+  controls.forEach((control,i)=>control.addEventListener('click',()=>select(scenes[i])))
   function seek(to) {
     if(!engaged) return
-    elapsed=MathUtils.clamp(to,start[0],length-.1)
+    elapsed=MathUtils.clamp(to,start[0],end-.1)
     seeking=true
     display()
   }
   function update(dt, current) {
     if(!playing && !seeking) return false
-    const wasShowing=showing(), wasFloating=floating()
+    const previous=active()
     if(!seeking) elapsed+=dt
-    if(elapsed>=length) {
+    if(elapsed>=end) {
       if(solo) {
         Object.assign(current,home)
         cancel()
@@ -115,7 +121,7 @@ export function tour(camera, home, moon, actions) {
       index=0
       start=[0,0,home.pitch,home.fov]
     }
-    if(wasShowing!==showing() || wasFloating!==floating()) display()
+    if(previous!==active()) display()
     // Track the moving boat during the approach, even in portrait orientation.
     const [bx,by]=actions.boatBearing()
     const narrow=Math.max(1,1/Math.max(camera.aspect*1.55,.54))
@@ -127,15 +133,24 @@ export function tour(camera, home, moon, actions) {
       [38.9,azimuth,altitude,4.1*narrow], [40.5,azimuth,altitude,4.4*narrow],
       [45.5,.017,.333,44], [51,.83,.40,55], [58,2.14,.194,51],
       [65,3.05,.135,53], [69,3.25,.016,45],
-      [76,4.74,.255,57], [82,tau-.32,.277,51], [finale,tau,home.pitch,44]
-    ]),...(start[0]===lanterns ? [] : [
+      [76,4.74,.255,57], [82,tau-.32,.277,51], [shower,tau,home.pitch,44]
+    ]),...(start[0]>shower ? [] : [
+      [shower+5,tau-.042,.323,50], [shower+14,tau-.109,.391,58],
+      [shower+22,tau+.018,.321,55], [shower+29,tau+.104,.295,49],
+      [finale,tau,home.pitch,44]
+    ]),...(start[0]>finale ? [] : [
       [finale+2.6,tau,.213,47], [finale+13,tau,.195,49],
       [finale+19,tau,.235,46], [finale+31,tau,.21,50],
       [finale+38,tau,.22,49], [lanterns,tau,.155,44]
-    ]),
+    ]),...(start[0]>lanterns ? [] : [
       [lanterns+3,tau,.121,41], [lanterns+10,tau,.148,42],
       [lanterns+22,tau,.193,46], [lanterns+36,tau,.257,49],
       [lanterns+48,tau,.30,47], [lanterns+57,tau,.338,42],
+      [sunrise,tau,home.pitch,home.fov]
+    ]),
+      [sunrise+8,tau+.03,.179,39], [sunrise+16,tau+.048,.077,27],
+      [sunrise+25,tau+.038,.036,16*narrow], [sunrise+30,tau+.023,.045,17*narrow],
+      [sunrise+42,tau-.012,.111,36], [sunrise+49,tau,.15,42],
       [length,tau,home.pitch,home.fov]
     ]
     let i=1
@@ -157,7 +172,7 @@ export function tour(camera, home, moon, actions) {
       // Only rebuild effects still visible here. Skipped cues must stay silent.
       index=events.findIndex(([at])=>at>elapsed)
       if(index<0) index=events.length
-      actions.seek(elapsed,showing()?elapsed-finale:null)
+      actions.seek(elapsed,sceneTime('fireworks'))
       seeking=false
       return
     }
@@ -167,15 +182,24 @@ export function tour(camera, home, moon, actions) {
     }
   }
   return {
-    toggle, show, float, pauseResume, cancel, update, trigger,
+    toggle, pauseResume, cancel, update, trigger,
+    shortcut(key) {
+      const part=scenes.find(scene=>scene.key===key.toUpperCase())
+      if(!part) return false
+      select(part)
+      return true
+    },
     get engaged(){return engaged},
     get playing(){return playing},
     get elapsed(){return engaged?elapsed:null},
     get from(){return engaged?start[0]:0},
     get finale(){return finale},
-    get lanterns(){return lanterns},
-    get showTime(){return showing()?elapsed-finale:null},
-    get lanternTime(){return floating()?elapsed-lanterns:null}
+    get scene(){return active()?.id},
+    get sceneTime(){const part=active();return part?elapsed-part.from:null},
+    get showerTime(){return sceneTime('shower')},
+    get sunriseTime(){return sceneTime('sunrise')},
+    get showTime(){return sceneTime('fireworks')},
+    get lanternTime(){return sceneTime('lanterns')}
   }
 }
 

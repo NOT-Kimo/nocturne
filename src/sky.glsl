@@ -119,6 +119,57 @@ vec3 aurora(vec3 d, float strength) {
     return glow*strength*smoothstep(.0,.1,y)*(1.-smoothstep(.55,.85,y));
 }
 
+// Project cloud layers onto the dome, with a warm underside as the sun
+// clears the sea. The same solar elevation drives the water highlights.
+vec3 morning(vec3 d) {
+    float h=max(0.,d.y);
+    float r=length(d-uSun);
+    float x=length(normalize(d.xz)-normalize(uSun.xz));
+    float rise=smoothstep(9.,41.,uDawn);
+    float gold=smoothstep(14.,30.,uDawn);
+    float halo=exp(-3.6*r);
+    float warm=exp(-2.6*x);
+    vec3 high=mix(vec3(24.,29.,67.),vec3(72.,139.,192.),rise);
+    vec3 middle=mix(vec3(114.,80.,136.),vec3(252.,169.,156.),rise);
+    vec3 low=mix(vec3(248.,102.,97.),vec3(255.,192.,120.),gold);
+    vec3 c=mix(high,middle,exp(-h*4.3));
+    c=mix(c,low,exp(-h*13.)*(.46+.54*warm));
+    c+=vec3(61.,38.,9.)*halo+vec3(33.,47.,26.)*exp(-h*36.)*warm;
+    // Wind-sheared cirrus over a deck of broken, lower clouds.
+    vec2 p=d.xz/(h+.087);
+    vec2 wind=vec2(uDawn*.013,0.);
+    vec2 uv=p*vec2(1.18,1.84)+vec2(8.3,3.8)-wind;
+    float field=cloudNoise(.59*uv);
+    float billow=cloudNoise(uv*2.45+field*2.6);
+    float detail=cloudNoise(uv*7.1+billow*2.);
+    float bank=.56*field+.29*billow+.15*detail;
+    float cover=smoothstep(.50,.67,bank)*smoothstep(.004,.044,h)*(1.-smoothstep(.21,.46,h));
+    float rim=smoothstep(.41,.58,bank)*(1.-smoothstep(.56,.65,bank));
+    vec3 shadow=mix(vec3(53.,35.,88.),vec3(145.,114.,157.),rise);
+    vec3 lit=mix(vec3(236.,102.,121.),vec3(255.,201.,135.),gold);
+    vec3 clouds=mix(shadow,lit,sat(.14+.82*halo+.57*rim+.42*(detail-.5)));
+    c=mix(c,clouds,.93*cover);
+    c+=lit*.17*rim*gauss((h-.13)/.14)*(.3+warm);
+    vec2 strands=p*vec2(1.8,4.7)+wind+field;
+    float silk=cloudNoise(strands+cloudNoise(strands*.41)*2.6);
+    c+=vec3(64.,51.,44.)*smoothstep(.49,.73,silk)*smoothstep(.06,.26,h);
+    // Long paths through the haze break up the fan of light above the disk.
+    float angle=atan(d.x-uSun.x,d.y-uSun.y);
+    float beam=cloudNoise(vec2(angle*15.+uDawn*.055,3.8));
+    c+=vec3(68.,44.,21.)*halo*gold*(beam-.4)*smoothstep(.03,.19,r);
+    c+=vec3(108.,69.,29.)*exp(-r*10.)*(.48+.52*gold);
+    float radius=.019;
+    float disk=1.-smoothstep(radius-uPixel,radius+uPixel,r);
+    float visible=smoothstep(-.003,.002,d.y);
+    float bloom=exp(-max(0.,r-radius)*57.);
+    c+=vec3(54.,61.,48.)*bloom*visible;
+    // Keep chroma in the halo and reserve pure white for the solar disk.
+    vec3 excess=max(vec3(0.),c-vec3(232.,184.,148.));
+    c-=excess*excess/(excess+vec3(66.,75.,95.));
+    c=mix(c,vec3(296.,257.,176.)+vec3(0.,0.,78.)*gold,disk*visible);
+    return c;
+}
+
 uniform float uFestivalHaze;
 void main() {
     vec3 d = normalize(vRay);
@@ -127,11 +178,17 @@ void main() {
     vec3 c = atmosphere(d,az,r);
     if (d.y < .38) c += haze(d,az);
     if (r < .6) c += radiance(d,r);
-    float stars = max(uEclipse,.26*smoothstep(.15,.7,az));
+    float stars = max(max(uEclipse,uShower*1.3),.26*smoothstep(.15,.7,az));
     if (stars>.005) c += galaxy(d)*stars;
     float polar = smoothstep(.22,1.12,az);
     if(polar>0. && d.y<.85) c += aurora(d,polar*.84);
     c+=vec3(25.,9.,2.)*uFestivalHaze*gauss(d.y/.18)*exp(-az*2.);
+    if(uShower>0.) {
+        float cloud=cloudNoise(d.xy*4.+vec2(8.,3.));
+        c+=uShower*(vec3(13.,28.,53.)*gauss((d.y-.23)/.39)
+          +vec3(45.,16.,42.)*gauss((d.y-.52-.44*d.x-.3*(cloud-.5))/.24))*(.37+cloud);
+    }
+    if(uDay>0.) c=mix(c,morning(d),uDay);
     gl_FragColor = vec4(c/255.,1.);
 }
 

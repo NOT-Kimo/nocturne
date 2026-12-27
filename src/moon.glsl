@@ -49,5 +49,5 @@ void main() {
     vec3 ember = mix(vec3(49.,16.,14.),vec3(201.,87.,39.),pow(length(p),3.));
     ember *= (1.-.6*relief);
     color = mix(ember,color,light);
-    gl_FragColor=vec4(color/255.,1.);
+    gl_FragColor=vec4(color/255.,1.-uDay);
 }

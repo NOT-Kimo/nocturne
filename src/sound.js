@@ -7,6 +7,8 @@ import horn from './audio/horn.mp3'
 import drop from './audio/drop.mp3'
 import meteor from './audio/meteor.mp3'
 import splash from './audio/splash.mp3'
+import shower from './audio/shower.mp3'
+import sunrise from './audio/sunrise.mp3'
 import ember from './audio/ember.mp3'
 import wishes from './audio/wishes.mp3'
 import launch from './audio/launch.mp3'
@@ -15,7 +17,7 @@ import sparkle from './audio/sparkle.mp3'
 import willow from './audio/willow.mp3'
 
 export function soundscape() {
-  const clips={tide,eclipse,horn,drop,meteor,splash,ember,wishes,launch,shell,sparkle,willow}
+  const clips={tide,eclipse,horn,drop,meteor,splash,shower,sunrise,fireworks:ember,lanterns:wishes,launch,shell,sparkle,willow}
   const btn=document.querySelector('#sound')
   const levels=soundLevels(btn)
   let ctx, master, sea, buffers, tideTimer, nextWave=0, muted=false, paused=false
@@ -69,7 +71,7 @@ export function soundscape() {
         const bytes=Uint8Array.fromBase64?.(encoded) ?? Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
         return [name,ctx.decodeAudioData(bytes.buffer).catch(()=>null)]
       }))
-      for(const name of ['ember','wishes']) buffers[name].then(buffer=>{scores[name]=buffer})
+      for(const name of ['shower','sunrise','fireworks','lanterns']) buffers[name].then(buffer=>{scores[name]=buffer})
       buffers.tide.then(buffer=>{if(buffer) schedule(buffer)})
     }
     state()
@@ -144,9 +146,14 @@ export function soundscape() {
   function customTime(guide) {
     if(!custom || !guide.engaged) return null
     const {scope}=custom
-    if(scope==='fireworks' && guide.showTime===null) return null
-    const first=scope==='tour'?0:scope==='lanterns'?guide.lanterns:guide.finale
-    if(guide.elapsed<first) return null
+    let first=0
+    if(scope==='finale') {
+      if(guide.showTime===null && guide.lanternTime===null) return null
+      first=guide.finale
+    } else if(scope!=='tour') {
+      if(scope!==guide.scene) return null
+      first=guide.elapsed-guide.sceneTime
+    }
     if(guide.elapsed<appliedAt) appliedAt=0
     return guide.elapsed-Math.max(guide.from,first,appliedAt)
   }
@@ -156,8 +163,8 @@ export function soundscape() {
   function syncShow(guide) {
     const songTime=customTime(guide)
     const song=songTime===null ? null : custom
-    const seconds=songTime ?? guide.lanternTime ?? guide.showTime
-    const score=song?.buffer ?? scores[guide.lanternTime===null?'ember':'wishes']
+    const seconds=songTime ?? guide.sceneTime
+    const score=song?.buffer ?? scores[guide.scene]
     const start=song?.offset??0
     if(!ctx || !score || seconds===null || (!song?.loop && start+seconds>=score.duration) || paused || document.hidden) {
       stopMusic()

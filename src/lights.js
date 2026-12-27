@@ -41,18 +41,19 @@ export function makeStars(uniforms, initialRay) {
     star(dir,.43+rand()*.33+life*.29, .044+life*.8)
   }
   const stars = pointCloud(points, sizes, colors, uniforms, `
-    uniform float uTime,uOpen,uEclipse,uPixel;
+    uniform float uTime,uOpen,uEclipse,uPixel,uShower,uDay;
     uniform vec3 uMoon;
     void main() {
       vec3 d=normalize(position);
       float seed = position.x;
       float twinkle=.84+.12*sin(uTime*1.8+seed)+.1*cos(uTime*2.3+.21*seed);
       float scale=clamp(.00076/uPixel,.87,1.86);
-      float night = max(uEclipse,.42*smoothstep(.5,1.6,length(d-uMoon)));
+      float night = max(max(uEclipse,uShower*.86),.42*smoothstep(.5,1.6,length(d-uMoon)));
       vStrength = smoothstep(.09,.42,d.y)*mix(.18,1.,uOpen)*twinkle;
       vStrength *= mix(smoothstep(.14,.79,length(d-uMoon)),1.,night)*.53+.47;
       vStrength *= mix(pow(aSize.y,2.)*.44,aSize.y*1.25+.12,night);
       if(aSize.y>.865) vStrength*=1.84;
+      vStrength *= 1.-uDay;
       vTint = aTint;
       gl_PointSize = max(6.,(aSize.x*13.+night*2.)*scale);
       gl_Position = projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
@@ -75,7 +76,7 @@ export function boatLamps(uniforms) {
   ],[1.16,.75, 1.38,.98, 1.38,1.12, 1.16,.79, .68,.94, .6,.87, .46,.86, .54,.76], [
     1,.76,.47, 1,.84,.61, 1,.87,.7, 1,.74,.47, 1,.86,.71, 1,.59,.31, 1,.27,.1, .67,.92,1
   ],uniforms,`
-    uniform float uPixel,uTime,uSignal,uZoom;
+    uniform float uPixel,uTime,uSignal,uZoom,uDay;
     varying float vCabin;
     void main(){
       vec4 v=modelViewMatrix*vec4(position,1.);
@@ -91,6 +92,7 @@ export function boatLamps(uniforms) {
         vStrength=aSize.y*.94;
         vCabin=smoothstep(1.65,4.5,size);
       }
+      vStrength*=1.-.94*uDay;
       if(position.y>7.) vStrength*=.17+.83*pow(.5+.5*sin(uTime*3.),5.);
     }`,`
     varying float vCabin;
@@ -112,12 +114,12 @@ export function makeGhost(uniforms) {
   const ghost = pointCloud([0,0,0],[1,1],[.32,.74,1.],uniforms,`
     uniform vec3 uMoon;
     uniform vec2 uView;
-    uniform float uEclipse,uOpen;
+    uniform float uEclipse,uOpen,uDay;
     void main(){
       vec4 v=projectionMatrix*viewMatrix*vec4(uMoon,0.);
       vec2 p=v.xy/max(.01,v.w);
       vTint=aTint;
-      vStrength=(1.-smoothstep(.55,1.,length(p)))*.31*(1.-uEclipse)*uOpen;
+      vStrength=(1.-smoothstep(.55,1.,length(p)))*.31*(1.-uEclipse)*uOpen*(1.-uDay);
       gl_Position=vec4(-p*vec2(.63,1.04)-vec2(.038,0.),.1,1.);
       gl_PointSize=uView.y*.058;
     }`,`
