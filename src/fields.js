@@ -21,6 +21,9 @@ export function makeNoise() {
   const rand = randomSource(821)
   const data = new Uint8Array(256 * 256 * 4)
   for (let i=0; i<data.length; ++i) data[i] = rand()*256
+  // The alpha channel is the next z slice for volume sampling.
+  for(let y=0;y<256;y++) for(let x=0;x<256;x++)
+    data[4*(y*256+x)+3]=data[4*(((y+17)%256)*256+(x+37)%256)]
   return tile(data, 256)
 }
 

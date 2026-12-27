@@ -177,7 +177,7 @@ export function navigation(camera, canvas, home, touch, toggle, reset, moon, gui
       case 'c': if(!e.repeat) toggleCinema(); break
       case 'Home': case 'r': goHome(); break
       case 'f': if(!e.repeat) fullscreen(); break
-      case ' ': if(e.target.tagName==='BUTTON' && !(guide.engaged && e.target.matches('#shower,#fireworks,#lanterns,#sunrise,#chapters button'))) return
+      case ' ': if(e.target.tagName==='BUTTON' && !(guide.engaged && e.target.matches('#shower,#fireworks,#lanterns,#storm,#sunrise,#chapters button'))) return
         if(!e.repeat) guide.engaged?guide.pauseResume():toggle()
         break
       case 'ArrowUp': rotate(0,37); break

@@ -1,5 +1,8 @@
 uniform sampler2D uNoise, uSea;
 uniform vec3 uMoon, uBoat, uSun;
+uniform float uStorm,uWeatherTime,uRain;
+uniform vec4 uStrike;
+uniform sampler2D uBolt;
 uniform float uShower, uDawn, uDay;
 uniform float uRadius, uTime, uOpen, uEclipse, uShadow, uPixel, uZoom;
 uniform vec2 uView;
@@ -22,8 +25,15 @@ vec2 back(vec2 p) { return mat2(.8,-.6,.6,.8)*p; }
 float angleLight(vec3 dir) {
     return dot(normalize(dir.xz),normalize(uMoon.xz));
 }
+// Angular coordinates keep the return stroke aligned with its reflection.
+vec3 bolt(vec2 bearing, float blur) {
+    vec2 uv=vec2(.5,0.)+(bearing-vec2(uStrike.x,0.))/max(.001,uStrike.y);
+    if(uv.x<=0. || uv.x>=1. || uv.y<0. || uv.y>=1.) return vec3(0.);
+    float veil=1.-smoothstep(.55,1.,uv.y);
+    return textureLod(uBolt,uv,blur).rgb*veil;
+}
 float moonPower() {
-    return (.56+.44*uOpen) * (1.-.97*uEclipse);
+    return (1.-uStorm)*(.56+.44*uOpen) * (1.-.97*uEclipse);
 }
 
 // The far side of the sky. Use the same folded profile in the sea reflection.

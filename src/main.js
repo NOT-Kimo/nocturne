@@ -14,6 +14,7 @@ import waterVertex from './water.vert.glsl'
 import waterCode from './water.glsl'
 import { navigation } from './navigation.js'
 import { meteorShower } from './shower.js'
+import { thunderstorm } from './storm.js'
 import { daybreak } from './dawn.js'
 import { makeMeteors } from './meteors.js'
 import { makeFireworks } from './fireworks.js'
@@ -62,7 +63,6 @@ function createScene() {
     uNoise:{value:makeNoise()}, uSea:{value:makeSea()}, uRipples:{value:events}
   }
   const expose=lens(renderer,uniforms)
-  const sky = makeAtmosphere(renderer,uniforms,software)
   const moon = new THREE.Mesh(new THREE.SphereGeometry(9300*radius,96,64),new THREE.ShaderMaterial({
     uniforms, vertexShader:`varying vec3 vNormal;
       void main(){
@@ -74,6 +74,9 @@ function createScene() {
   const swells=makeSwells()
   uniforms.uSwells={value:swells.values}
   const drawWind=windWaves(renderer,uniforms)
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  const storm=thunderstorm(uniforms,motion)
+  const sky = makeAtmosphere(renderer,uniforms,software)
   const ocean = new THREE.Mesh(oceanGrid(), new THREE.ShaderMaterial({
     defines:{SWELL_COUNT:swells.values.length},
     uniforms,vertexShader:shared+waterVertex,fragmentShader:shared+waterCode
@@ -87,7 +90,6 @@ function createScene() {
   const reachesWater=shootingStars()
   scene.add(sky.screen,moon,ocean,boat,meteors,fireworks,makeStars(uniforms,initialRay),makeGhost(uniforms))
 
-  const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let time=0, intro=motion.matches ? 5:0, paused=false, oceanTime=0
   let eclipse=Infinity, eclipseSpeed=1, nextEvent=0
   const smooth = THREE.MathUtils.smoothstep
@@ -196,7 +198,7 @@ function createScene() {
   sounds.setupMusic(guide)
   const shower=meteorShower(uniforms)
   const dawn=daybreak(uniforms,dir,canvas)
-  scene.add(lanterns,shower,dawn)
+  scene.add(lanterns,shower,dawn,storm)
   let forceFrame=true, moving=false, settled=0
   function resize() {
     const w=canvas.clientWidth, h=canvas.clientHeight
@@ -226,7 +228,7 @@ function createScene() {
     // audio device or slow decoder must never block the show.
     const part=guide.scene
     const position=guide.sceneTime
-    const preparing=position===0 || (guide.elapsed===0 && sounds.fullTourMusic)
+    const preparing=(position===0 && part!=='storm') || (guide.elapsed===0 && sounds.fullTourMusic)
     if(preparing && prepareUntil) {
       last=now
       if(sounds.musicReady(part) || now>=prepareUntil) prepareUntil=0
@@ -270,10 +272,12 @@ function createScene() {
     uniforms.uPixel.value=2*Math.tan(camera.fov*Math.PI/360)/uniforms.uView.value.y
     uniforms.uRadius.value=radius*(.66+.34*open)
     moon.scale.setScalar(uniforms.uRadius.value/radius)
-    const skyChanged=uniforms.uDay.value>0 || uniforms.uShower.value>0
+    const skyChanged=uniforms.uStorm.value>0 || uniforms.uDay.value>0 || uniforms.uShower.value>0
     dawn.update(guide.sunriseTime)
     shower.update(guide.showerTime,camera)
-    moon.visible=uniforms.uDay.value<1
+    storm.update(guide.stormTime,camera)
+    sounds.syncWeather(guide.stormTime,uniforms.uRain.value)
+    moon.visible=uniforms.uDay.value<1 && uniforms.uStorm.value<1
     moon.position.copy(camera.position).addScaledVector(uniforms.uMoon.value,9300)
     uniforms.uSignal.value=Math.exp(-Math.max(0,time-signal)*.88)*(.56+.44*Math.sin((time-signal)*8))
     uniforms.uBoat.value.copy(boat.position)
@@ -283,7 +287,7 @@ function createScene() {
     lanterns.update(guide.lanternTime,camera)
     drawWind(camera)
     prepare(camera)
-    sky.draw(camera, forceFrame || skyChanged || changed || open<1 || eclipse<13)
+    sky.draw(camera, forceFrame || skyChanged || uniforms.uStorm.value>0 || changed || open<1 || eclipse<13)
     expose(scene,camera)
     forceFrame=false
   }

@@ -41,7 +41,7 @@ export function makeStars(uniforms, initialRay) {
     star(dir,.43+rand()*.33+life*.29, .044+life*.8)
   }
   const stars = pointCloud(points, sizes, colors, uniforms, `
-    uniform float uTime,uOpen,uEclipse,uPixel,uShower,uDay;
+    uniform float uTime,uOpen,uEclipse,uPixel,uShower,uDay,uStorm;
     uniform vec3 uMoon;
     void main() {
       vec3 d=normalize(position);
@@ -53,7 +53,7 @@ export function makeStars(uniforms, initialRay) {
       vStrength *= mix(smoothstep(.14,.79,length(d-uMoon)),1.,night)*.53+.47;
       vStrength *= mix(pow(aSize.y,2.)*.44,aSize.y*1.25+.12,night);
       if(aSize.y>.865) vStrength*=1.84;
-      vStrength *= 1.-uDay;
+      vStrength *= (1.-uDay)*(1.-uStorm);
       vTint = aTint;
       gl_PointSize = max(6.,(aSize.x*13.+night*2.)*scale);
       gl_Position = projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
@@ -114,12 +114,12 @@ export function makeGhost(uniforms) {
   const ghost = pointCloud([0,0,0],[1,1],[.32,.74,1.],uniforms,`
     uniform vec3 uMoon;
     uniform vec2 uView;
-    uniform float uEclipse,uOpen,uDay;
+    uniform float uEclipse,uOpen,uDay,uStorm;
     void main(){
       vec4 v=projectionMatrix*viewMatrix*vec4(uMoon,0.);
       vec2 p=v.xy/max(.01,v.w);
       vTint=aTint;
-      vStrength=(1.-smoothstep(.55,1.,length(p)))*.31*(1.-uEclipse)*uOpen*(1.-uDay);
+      vStrength=(1.-smoothstep(.55,1.,length(p)))*.31*(1.-uEclipse)*uOpen*(1.-uDay)*(1.-uStorm);
       gl_Position=vec4(-p*vec2(.63,1.04)-vec2(.038,0.),.1,1.);
       gl_PointSize=uView.y*.058;
     }`,`

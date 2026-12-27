@@ -2,13 +2,14 @@
 
 [Watch Nocturne](https://not-kimo.github.io/nocturne/)
 
-Watch a meteor shower over a moonlit sea, launch fireworks and release a wish among a thousand floating lanterns. Stay for sunrise as gulls cross the light over the waves. Nocturne runs in a WebGL 2 browser. All imagery is procedural. For offline viewing, [build the project](#build) and open `dist/index.html`. The single file includes Three.js and the soundtrack.
+Watch a meteor shower over a moonlit sea, launch fireworks and release a wish among a thousand floating lanterns. Watch lightning cross the water and stay for sunrise as gulls cross the light over the waves. Nocturne runs in a WebGL 2 browser. All imagery is procedural. For offline viewing, [build the project](#build) and open `dist/index.html`. The single file includes Three.js and the soundtrack.
 
 ## Watch or explore
 
-- Press Play or **T** for the looping 4-minute, 42-second tour. Press Play again to pause or resume. Drag, pinch or tap the scene to take the camera back. Home or **R** restores the opening composition.
-- Use the timeline at the top to jump to **Sea**, **Boat**, **Eclipse**, **Aurora**, **Meteors** (1:28), **Fireworks** (2:04), **Lanterns** (2:46) or **Sunrise** (3:50). Drag to any point, even while paused. With the slider focused, Left and Right skip 5 seconds or 10 with Shift. The shorter shows have their own timelines.
+- Press Play or **T** for the looping 5-minute, 42-second tour. Press Play again to pause or resume. Drag, pinch or tap the scene to take the camera back. Home or **R** restores the opening composition.
+- Use the timeline at the top to jump to **Sea**, **Boat**, **Eclipse**, **Aurora**, **Meteors** (1:28), **Fireworks** (2:04), **Lanterns** (2:46), **Storm** (3:50) or **Sunrise** (4:50). Drag to any point, even while paused. With the slider focused, Left and Right skip 5 seconds or 10 with Shift. The shorter shows have their own timelines.
 - Press the meteor shower button or **S** to watch the 36-second shower on its own. The shower builds to a storm, with short trails near the radiant and longer ones farther out. Press the sunrise button or **D** for the 52-second dawn sequence. Each plays once, then returns to moonlight. Press the same button or shortcut again to stop, or use **Space** to pause and resume.
+- Press the cloud and lightning button or **B** for the one-minute storm. Rain builds over the sea, the camera dips to follow the drops, and the clouds clear to moonlight. Press **Space** to pause or **B** to stop. The scene includes bright lightning. Reduced motion replaces the sharp flashes with softer glows.
 - Press the fireworks button or **W** to start with the fireworks and continue into the lanterns. Press the lantern button or **L** to start directly with the lanterns. Both shortcuts play the selected sequence once and return to moonlight. **Space** pauses or resumes. During either scene, press its own button or shortcut to stop it.
 - Select **Make a wish** during the lantern scene. Playback pauses while you write up to 100 characters. Choose **Release lantern** or press Enter to send your words up with a light, or press Escape to cancel. Nocturne keeps your wish in memory only and discards it after the lantern fades. You can release another wish after 12 seconds, until the final 12 seconds of the scene.
 - To launch a single firework, **Shift-click** the sky or hold still on the sky for about 0.6 seconds and release. Dragging after the hold still aims a shooting star.
@@ -25,8 +26,8 @@ Watch a meteor shower over a moonlit sea, launch fireworks and release a wish am
 
 1. Select the **music note** beside the speaker, then **Choose audio file**. Use an MP3, WAV or another format your browser can decode.
 2. Drag the start slider or type minutes and seconds (for example, `1:20`) or total seconds (`80`). **Preview** plays from that point.
-3. Choose the entire tour, fireworks and lanterns together, or an individual scene (meteor shower, fireworks, lanterns or sunrise). Turn off **Loop from the selected point** to let the track end naturally.
-4. Select **Use song**. Start playback with **T**, **S**, **W**, **L** or **D**. If you were already watching a selected scene, the song starts at the chosen point when you return. Skipping through the show moves the song with it. The speaker's **Show music** slider controls the volume.
+3. Choose the entire tour, fireworks and lanterns together, or an individual scene (meteor shower, fireworks, lanterns, storm or sunrise). Turn off **Loop from the selected point** to let the track end naturally.
+4. Select **Use song**. Start playback with **T**, **S**, **W**, **L**, **B** or **D**. If you were already watching a selected scene, the song starts at the chosen point when you return. Skipping through the show moves the song with it. The speaker's **Show music** slider controls the volume.
 
 For example, choose **Fireworks + lanterns** to start the song with the first launch and keep it playing through the lanterns. Outside the selected scenes the usual soundtrack plays. The file stays in memory in this tab. Choose **Use original music** or reload the page to remove it.
 
@@ -47,6 +48,7 @@ Visitors can choose their own music and write wishes. Both stay in their browser
 - `shower.js` schedules 1,595 meteor tracks across the sky, including 17 bright fireballs. The chapter clock drives their flights, fading trails and cooling fragments. A texture carries the moving light of the meteors to the water. `dawn.js` moves the moon, sun and gulls while the sky and water shaders share the sun’s direction and the changing light.
 - `fireworks.js` and `fireworks.vert.glsl` animate rising shells, rings, spherical bursts and trailing willows. Each shell also supplies a bearing, width and color to the water shader for the reflections.
 - `lanterns.js` draws 1,000 paper lanterns and their halos using instanced geometry. `paper.glsl` shades the folds, ribs and flame. The lanterns drift on different currents and light the waves through a shared texture of brightness along the horizon.
+- `storm.js` generates branching lightning and coordinates the flashes with cloud illumination, wave reflections and delayed thunder. `clouds.glsl` samples the cloud volume. The rain shaders use the same swells as the sea to place the splashes and spreading rings. The ocean slider sets the rain level.
 - `fields.js` shares 20 Gerstner swells between the ocean mesh and touch picking. It also generates a filtered height and slope map for fine ripples.
 - `wind.js` evolves two independent wave spectra on the GPU with a 2D inverse FFT. Without floating-point render targets the water uses drifting, filtered ripples. The fragment shader filters the surface by projected pixel size to keep distant reflections smooth.
 - `atmosphere.js`, `sky.glsl`, `moon.glsl` and `lights.js` render the cloud layers, moon, stars, the Milky Way, aurora and optical glow. `controls.js` manages the star and ambience preferences. `meteors.js` calculates the flight path, flare, sparks and water impacts in world coordinates.

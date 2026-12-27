@@ -5,11 +5,12 @@ import { timeline } from './playback.js'
 const tau = 2*Math.PI
 const ease = x => x*x*(3-2*x)
 
-const shower=88, finale=shower+36, lanterns=finale+42, sunrise=lanterns+64, length=sunrise+52
+const shower=88, finale=shower+36, lanterns=finale+42, storm=lanterns+64, sunrise=storm+60, length=sunrise+52
 const scenes=[
   {from:shower, until:finale, id:'shower', name:'meteor shower', key:'S'},
-  {from:finale, until:sunrise, id:'fireworks', name:'fireworks show', key:'W'},
-  {from:lanterns, until:sunrise, id:'lanterns', name:'floating lanterns', key:'L'},
+  {from:finale, until:storm, id:'fireworks', name:'fireworks show', key:'W'},
+  {from:lanterns, until:storm, id:'lanterns', name:'floating lanterns', key:'L'},
+  {from:storm, until:sunrise, id:'storm', name:'thunderstorm', key:'B'},
   {from:sunrise, until:length, id:'sunrise', name:'sunrise', key:'D'}
 ]
 
@@ -49,7 +50,7 @@ export function tour(camera, home, moon, actions) {
   let start, elapsed=0, index=0, playing=false, engaged=false
   let end=length, solo=false, seeking=false
   const bar=timeline([[0,'Sea'],[16,'Boat'],[31,'Eclipse'],[48,'Aurora'],
-    [shower,'Meteors'],[finale,'Fireworks'],[lanterns,'Lanterns'],[sunrise,'Sunrise']],seek,pauseResume)
+    [shower,'Meteors'],[finale,'Fireworks'],[lanterns,'Lanterns'],[storm,'Storm'],[sunrise,'Sunrise']],seek,pauseResume)
   const active=()=>engaged?scenes.findLast(part=>elapsed>=part.from):undefined
   const sceneTime=id=>{const part=active();return part?.id===id?elapsed-part.from:null}
   function display() {
@@ -146,6 +147,15 @@ export function tour(camera, home, moon, actions) {
       [lanterns+3,tau,.121,41], [lanterns+10,tau,.148,42],
       [lanterns+22,tau,.193,46], [lanterns+36,tau,.257,49],
       [lanterns+48,tau,.30,47], [lanterns+57,tau,.338,42],
+      [storm,tau,home.pitch,home.fov]
+    ]),
+    // Follow the front in, tilt down to the rain, then lift for the last strike.
+    ...(start[0]>storm ? [] : [
+      [storm+6,tau+.035,.16,50], [storm+12,tau+.062,.115,49],
+      [storm+19,tau-.081,.074,42], [storm+24,tau-.044,.027,46],
+      [storm+29.6,tau+.022,-.37,47], [storm+31.3,tau+.033,-.4,45],
+      [storm+35.8,tau+.057,.098,52], [storm+41,tau-.051,.117,51],
+      [storm+46,tau-.103,.081,40], [storm+53,tau+.035,.132,47],
       [sunrise,tau,home.pitch,home.fov]
     ]),
       [sunrise+8,tau+.03,.179,39], [sunrise+16,tau+.048,.077,27],
@@ -197,6 +207,7 @@ export function tour(camera, home, moon, actions) {
     get scene(){return active()?.id},
     get sceneTime(){const part=active();return part?elapsed-part.from:null},
     get showerTime(){return sceneTime('shower')},
+    get stormTime(){return sceneTime('storm')},
     get sunriseTime(){return sceneTime('sunrise')},
     get showTime(){return sceneTime('fireworks')},
     get lanternTime(){return sceneTime('lanterns')}

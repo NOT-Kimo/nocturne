@@ -14,6 +14,8 @@ float cloudNoise(vec2 p) {
     f += .04*fog(turn(p)*2.1);
     return f;
 }
+vec3 squall(vec3 d);
+
 vec3 atmosphere(vec3 d, float az, float r) {
     float power = moonPower();
     float h = max(d.y,0.);
@@ -188,6 +190,7 @@ void main() {
         c+=uShower*(vec3(13.,28.,53.)*gauss((d.y-.23)/.39)
           +vec3(45.,16.,42.)*gauss((d.y-.52-.44*d.x-.3*(cloud-.5))/.24))*(.37+cloud);
     }
+    if(uStorm>0.) c=mix(c,squall(d),uStorm);
     if(uDay>0.) c=mix(c,morning(d),uDay);
     gl_FragColor = vec4(c/255.,1.);
 }

@@ -1,6 +1,9 @@
 import { soundLevels } from './controls.js'
 import { musicEditor } from './music.js'
 // The ocean and interaction recordings are embedded for offline playback.
+import { strikes } from './storm.js'
+import rain from './audio/rain.mp3'
+import thunder from './audio/thunder.mp3'
 import tide from './audio/tide.mp3'
 import eclipse from './audio/eclipse.mp3'
 import horn from './audio/horn.mp3'
@@ -17,12 +20,13 @@ import sparkle from './audio/sparkle.mp3'
 import willow from './audio/willow.mp3'
 
 export function soundscape() {
-  const clips={tide,eclipse,horn,drop,meteor,splash,shower,sunrise,fireworks:ember,lanterns:wishes,launch,shell,sparkle,willow}
+  const clips={tide,rain,thunder,eclipse,horn,drop,meteor,splash,shower,sunrise,fireworks:ember,lanterns:wishes,launch,shell,sparkle,willow}
   const btn=document.querySelector('#sound')
   const levels=soundLevels(btn)
   let ctx, master, sea, buffers, tideTimer, nextWave=0, muted=false, paused=false
   const voices=new Set()
   const scores={}
+  const weather=new Map()
   let track, custom, appliedAt=0
 
   function state() {
@@ -30,7 +34,10 @@ export function soundscape() {
     btn.setAttribute('aria-pressed',String(enabled))
     btn.title=btn.ariaLabel=enabled?'Mute all sound (M)':'Enable sound (M)'
     if (!ctx) return
-    if(paused || document.hidden) stopMusic()
+    if(paused || document.hidden) {
+      stopMusic()
+      stopWeather()
+    }
     const quiet=muted || paused || document.hidden
     master.gain.setTargetAtTime(quiet?0:.78,ctx.currentTime,.07)
     if(!quiet && ctx.state!=='running') ctx.resume().catch(()=>{})
@@ -71,7 +78,7 @@ export function soundscape() {
         const bytes=Uint8Array.fromBase64?.(encoded) ?? Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
         return [name,ctx.decodeAudioData(bytes.buffer).catch(()=>null)]
       }))
-      for(const name of ['shower','sunrise','fireworks','lanterns']) buffers[name].then(buffer=>{scores[name]=buffer})
+      for(const name of ['rain','thunder','shower','sunrise','fireworks','lanterns']) buffers[name].then(buffer=>{scores[name]=buffer})
       buffers.tide.then(buffer=>{if(buffer) schedule(buffer)})
     }
     state()
@@ -131,7 +138,59 @@ export function soundscape() {
     track=null
   }
 
+  function stopWeather() {
+    for(const {source,level} of weather.values()) {
+      level.gain.setTargetAtTime(0,ctx.currentTime,.035)
+      source.stop(ctx.currentTime+.19)
+    }
+    weather.clear()
+  }
+
+  // The chapter clock also positions thunder tails when seeking or resuming.
+  // Each bolt has an acoustic delay, a bearing and a distance-dependent rolloff.
+  function syncWeather(t,intensity) {
+    if(!ctx || paused || document.hidden || t===null) {
+      if(weather.size) stopWeather()
+      return
+    }
+    const now=ctx.currentTime
+    function layer(id,buffer,age,rate,gain,pan,cutoff) {
+      const loop=id==='rain'
+      if(!buffer || age<0 || (!loop && age*rate>=buffer.duration)) return
+      let voice=weather.get(id)
+      if(voice && Math.abs(now-voice.start-age)>.42) {
+        voice.level.gain.setTargetAtTime(0,now,.04)
+        voice.source.stop(now+.2)
+        voice=null
+      }
+      if(!voice) {
+        const source=ctx.createBufferSource(), level=ctx.createGain()
+        const filter=ctx.createBiquadFilter(), stereo=ctx.createStereoPanner()
+        filter.frequency.value=cutoff
+        stereo.pan.value=pan
+        level.gain.value=0
+        source.buffer=buffer
+        source.loop=loop
+        source.playbackRate.value=rate
+        source.connect(filter).connect(stereo).connect(level).connect(master)
+        source.start(now,(age*rate)%buffer.duration)
+        voice={source,level,start:now-age}
+        weather.set(id,voice)
+        source.onended=()=>{if(weather.get(id)===voice)weather.delete(id)}
+      }
+      voice.level.gain.setTargetAtTime(gain,now,loop ? .14 : .028)
+    }
+    if(intensity>0 || weather.has('rain')) layer('rain',scores.rain,t,1,intensity*levels.ocean*1.35,.03,16300)
+    strikes.forEach(([at,x,height,power],i)=>{
+      const delay=height?1.42+(1.12-power)*4.5:4.3
+      const rate=.72+.21*Math.sin(i*1.75)+.09*power
+      const strength=(height ? .76 : .36)*power*Math.min(1,(60-t)/2)
+      layer(i,scores.thunder,t-at-delay,rate,strength,x*2.1,height?900+power**4*5100:360)
+    })
+  }
+
   function clearPlayback() {
+    stopWeather()
     stopMusic()
     for(const source of voices) source.stop()
     voices.clear()
@@ -197,7 +256,7 @@ export function soundscape() {
       if(Math.abs(target-sea.gain.value)>.002) sea.gain.setTargetAtTime(target,ctx.currentTime,.12)
     }
   }
-  return {unlock,play,firework,syncShow,update,clearPlayback,setupMusic,
+  return {unlock,play,firework,syncWeather,syncShow,update,clearPlayback,setupMusic,
     get fullTourMusic(){return custom?.scope==='tour'},
     restart() { appliedAt=0; clearPlayback() },
     musicReady(name){return !ctx || muted || !levels.music || (ctx.currentTime>0 && (!!custom || !!scores[name]))}

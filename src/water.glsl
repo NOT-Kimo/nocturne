@@ -63,6 +63,8 @@ void main() {
     vec2 slope=vShift+roll+wind*(.59+.42*rough);
     slope-=(.14*b.rg+.28*c.rg+.31*f.rg+.21*m.rg)*(.46+.94*rough);
 
+    slope+=uRain*(.32*roll+.39*wind-.19*f.rg-.21*m.rg);
+
     // Keep a narrow band of glints where individual ripples merge.
     // Compress depth smoothly so the distance detail has no hard rings.
     float reach=length(p);
@@ -207,6 +209,36 @@ void main() {
     // Dim skylight on the faces of nearby swells.
     float rim = sat(.34+.5*soft+.73*vPos.y+.34*vShift.y+1.32*slope.x);
     water += vec3(10.,17.,25.)*smoothstep(.069,.35,-d.y)*rim*rim;
+    if(uStorm>0.) {
+        // Cloud light, isolated glints from the return stroke and a diffuse
+        // column scattered by rain and spray behind the boat.
+        float x=d.x/max(.05,-d.z);
+        float crosswind=x-uStrike.x;
+        float flash=uStrike.z;
+        float column=gauss(crosswind/.27);
+        vec3 steel=vec3(39.,60.,87.);
+        vec3 light=vec3(145.,165.,225.);
+        vec3 lowSky=steel*(1.27-.65*smoothstep(.0,.46,abs(refl.y)));
+        lowSky+=light*flash*(.19+.92*column);
+        vec3 clouds=mix(lowSky,sky,visible*.68);
+        float waveLight=sat(.44+.37*shelter+.68*height+.61*slope.y+.77*fine);
+        vec3 dark=vec3(4.,13.,22.)+vec3(14.,32.,38.)*crest;
+        vec3 sea=mix(dark,clouds,.18+.62*fresnel)*(.36+.77*waveLight);
+        sea+=steel*max(0.,.09+.58*fine+.25*height);
+        float spark=gauss((crosswind+.16*slope.x+.05*grainB.x)/(.009+.16*abs(d.y)));
+        float facets=sat(.36+.74*height+1.67*fine+.71*c.r+1.8*slope.y);
+        sea+=light*flash*(.07+.35*column)*waveLight;
+        sea+=light*uStrike.w*(.24*column+2.9*spark)*(.18+1.9*facets*facets);
+        if(uStrike.w>.001) {
+            vec2 mirror=vec2(x,-d.y)+slope*vec2(.21,.44)+.075*grainA.rg;
+            sea+=bolt(mirror,2.75)*uStrike.w*vec3(525.,602.,780.)*(.21+facets);
+        }
+        vec3 mist=steel*1.04+flash*light*(.14+.69*column);
+        sea=mix(sea,mist,.84*exp(128.*d.y));
+        vec3 hot=max(vec3(0.),sea-172.);
+        sea-=hot*hot/(hot+vec3(95.,106.,150.));
+        water=mix(water,sea,uStorm);
+    }
     // A broken, amber thread below the lights of the distant boat.
     vec3 boat = uBoat-cameraPosition;
     float delta = length(normalize(boat.xz)-look);
