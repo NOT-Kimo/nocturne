@@ -37,7 +37,7 @@ vec3 haze(vec3 d, float az) {
     vec2 p = d.xz / (y + .104);
     float cover = smoothstep(.018,.076,y)*(1.-smoothstep(.16,.32,y));
     float lit = exp(-az*24.)*moonPower();
-    vec2 uv = p*vec2(1.83,2.14)+vec2(32.-uTime*.018,17.);
+    vec2 uv = p*vec2(1.83,2.14)+vec2(32.-uCloudTime*.018,17.);
     float shape = cloudNoise(uv*.39);
     float curl = cloudNoise(uv*vec2(1.,.48)+shape*2.3);
     float v = cloudNoise(vec2(uv.x*1.73,uv.y*2.6)+curl*2.8);
@@ -48,7 +48,7 @@ vec3 haze(vec3 d, float az) {
     vec3 clouds = mix(vec3(4.3,5.,7.2),vec3(24.,20.,18.),lit)*edge;
     clouds -= shade * (vec3(9.,10.,12.) + vec3(32.,25.,22.)*lit);
 
-    vec2 uv2 = p*vec2(.84,1.91)+vec2(1.63-uTime*.007,8.6);
+    vec2 uv2 = p*vec2(.84,1.91)+vec2(1.63-uCloudTime*.007,8.6);
     float low = cloudNoise(uv2 + .68*shape);
     float bank = smoothstep(.51,.77,low+.09*v)*gauss((y-.049)/.023)*smoothstep(.003,.04,y);
     clouds -= bank * (vec3(5.,5.,6.) + vec3(8.,7.,6.)*lit);
@@ -87,7 +87,7 @@ vec3 radiance(vec3 d, float r) {
     c += vec3(5.,1.,3.)*gauss((q-6.3)/1.5);
     c += vec3(2.,3.,5.)*gauss((q-8.6)/1.8);
     vec2 p = vec2(d.x-uMoon.x,d.y-uMoon.y);
-    float veil = cloudNoise(p*vec2(19.,24.)+vec2(-uTime*.022,4.));
+    float veil = cloudNoise(p*vec2(19.,24.)+vec2(-uCloudTime*.022,4.));
     c *= 1.+0.78*(veil-.5)*smoothstep(1.,5.,q);
     c *= power * (1.-.55*uZoom);
     c += vec3(130.,56.,27.)*exp(-4.*max(0.,q-1.))*uEclipse;
@@ -134,12 +134,19 @@ vec3 morning(vec3 d) {
     vec3 high=mix(vec3(24.,29.,67.),vec3(72.,139.,192.),rise);
     vec3 middle=mix(vec3(114.,80.,136.),vec3(252.,169.,156.),rise);
     vec3 low=mix(vec3(248.,102.,97.),vec3(255.,192.,120.),gold);
+    float early=uFreeWeather?(1.-smoothstep(14.,32.,uDawn))*(1.-uEvening):0.;
+    high=mix(high,vec3(37.,66.,108.),early);
+    low=mix(low,vec3(255.,161.,99.),early);
+    high=mix(high,mix(vec3(19.,14.,58.),vec3(78.,62.,128.),rise),uEvening);
+    middle=mix(middle,mix(vec3(107.,62.,144.),vec3(244.,98.,101.),rise),uEvening);
+    low=mix(low,mix(vec3(244.,93.,138.),vec3(255.,137.,52.),gold),uEvening);
     vec3 c=mix(high,middle,exp(-h*4.3));
     c=mix(c,low,exp(-h*13.)*(.46+.54*warm));
     c+=vec3(61.,38.,9.)*halo+vec3(33.,47.,26.)*exp(-h*36.)*warm;
     // Wind-sheared cirrus over a deck of broken, lower clouds.
     vec2 p=d.xz/(h+.087);
-    vec2 wind=vec2(uDawn*.013,0.);
+    float cloudTime=uFreeWeather?uCloudTime:uDawn;
+    vec2 wind=vec2(cloudTime*.013,0.);
     vec2 uv=p*vec2(1.18,1.84)+vec2(8.3,3.8)-wind;
     float field=cloudNoise(.59*uv);
     float billow=cloudNoise(uv*2.45+field*2.6);
@@ -149,6 +156,8 @@ vec3 morning(vec3 d) {
     float rim=smoothstep(.41,.58,bank)*(1.-smoothstep(.56,.65,bank));
     vec3 shadow=mix(vec3(53.,35.,88.),vec3(145.,114.,157.),rise);
     vec3 lit=mix(vec3(236.,102.,121.),vec3(255.,201.,135.),gold);
+    shadow=mix(shadow,vec3(59.,31.,85.),uEvening);
+    lit=mix(lit,vec3(255.,115.,68.),uEvening);
     vec3 clouds=mix(shadow,lit,sat(.14+.82*halo+.57*rim+.42*(detail-.5)));
     c=mix(c,clouds,.93*cover);
     c+=lit*.17*rim*gauss((h-.13)/.14)*(.3+warm);
@@ -157,7 +166,7 @@ vec3 morning(vec3 d) {
     c+=vec3(64.,51.,44.)*smoothstep(.49,.73,silk)*smoothstep(.06,.26,h);
     // Long paths through the haze break up the fan of light above the disk.
     float angle=atan(d.x-uSun.x,d.y-uSun.y);
-    float beam=cloudNoise(vec2(angle*15.+uDawn*.055,3.8));
+    float beam=cloudNoise(vec2(angle*15.+cloudTime*.055,3.8));
     c+=vec3(68.,44.,21.)*halo*gold*(beam-.4)*smoothstep(.03,.19,r);
     c+=vec3(108.,69.,29.)*exp(-r*10.)*(.48+.52*gold);
     float radius=.019;
@@ -190,8 +199,16 @@ void main() {
         c+=uShower*(vec3(13.,28.,53.)*gauss((d.y-.23)/.39)
           +vec3(45.,16.,42.)*gauss((d.y-.52-.44*d.x-.3*(cloud-.5))/.24))*(.37+cloud);
     }
-    if(uStorm>0.) c=mix(c,squall(d),uStorm);
     if(uDay>0.) c=mix(c,morning(d),uDay);
+    if(uStorm>0.) {
+        float front=frontCover(d.y,uFront?cloudNoise(d.xz*5.+uCloudTime*.015):.5);
+        c=mix(c,squall(d),front);
+    }
+    if(uFog>0.) {
+        float vapor=cloudNoise(d.xz*3.+vec2(uCloudTime*.012,d.y*11.));
+        float veil=exp(-max(0.,d.y)*(11.-7.*uFog))*(.79+.33*vapor);
+        c=mix(c,uMist,sat(uFog*veil));
+    }
     gl_FragColor = vec4(c/255.,1.);
 }
 

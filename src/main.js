@@ -1,4 +1,5 @@
 import { shootingStars, weatherControl } from './controls.js'
+import { environment, seaMist } from './environment.js'
 import { lens } from './lens.js'
 import { trawler } from './vessel.js'
 import { soundscape } from './sound.js'
@@ -73,6 +74,8 @@ function createScene() {
   }))
   const swells=makeSwells()
   uniforms.uSwells={value:swells.values}
+  const updateEnvironment=environment(uniforms)
+  const updateMist=seaMist(uniforms)
   const drawWind=windWaves(renderer,uniforms)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const storm=thunderstorm(uniforms,motion)
@@ -197,7 +200,7 @@ function createScene() {
   const view=navigation(camera,canvas,home,touch,()=>{paused=!paused},reset,dir,guide,sounds.unlock,isBoat)
   const weather=weatherControl(guide,mode=>{
     paused=false
-    if(mode==='rain'||mode==='storm') sounds.unlock()
+    if(mode==='rain'||mode==='storm'||mode==='live') sounds.unlock()
   })
   const lanterns=makeLanterns(uniforms,guide,canvas)
   sounds.setupMusic(guide)
@@ -238,8 +241,9 @@ function createScene() {
       last=now
       if(sounds.musicReady(part) || now>=prepareUntil) prepareUntil=0
     }
-    const timed=position!==null || (guide.engaged ? sounds.fullTourMusic : weather.mode==='storm'||weather.mode==='rain')
-    const dt=Math.min(timed ? 1 : .18,Math.max(0,(now-last)/1000))
+    const timed=position!==null || (guide.engaged ? sounds.fullTourMusic : weather.mode!=='clear')
+    const elapsed=Math.min(1,Math.max(0,(now-last)/1000))
+    const dt=timed?elapsed:Math.min(.18,elapsed)
     last=now
     if(!paused) {
       time+=dt
@@ -254,7 +258,6 @@ function createScene() {
     const t=oceanTime
     boat.position.set(98+Math.sin(t*.006)*16,.09*Math.cos(t*1.11)+.048*Math.sin(.79*t),-856)
     boat.rotation.set(.034*Math.sin(t*1.42)+.024*Math.sin(t*.52),-.19+.06*Math.sin(.21*t),.019*Math.cos(t*1.46)+.012*Math.sin(t*.86))
-    swells.update(t)
     const changed=view.update(dt)
     if(software) {
       settled=changed ? 0 : settled+dt
@@ -278,9 +281,14 @@ function createScene() {
     uniforms.uRadius.value=radius*(.66+.34*open)
     moon.scale.setScalar(uniforms.uRadius.value/radius)
     const skyChanged=uniforms.uStorm.value>0 || uniforms.uDay.value>0 || uniforms.uShower.value>0
-    dawn.update(guide.sunriseTime)
+    const step=paused?0:elapsed
+    const local=updateEnvironment(weather,guide.engaged,step,motion.matches)
+    dawn.update(guide.sunriseTime,local)
     shower.update(guide.showerTime,camera)
-    const weatherClock=storm.update(guide,camera,weather,paused?0:dt)
+    const weatherClock=storm.update(guide,camera,weather,step,local)
+    updateMist()
+    const amplitude=uniforms.uWaves.value*(1+.56*uniforms.uRain.value)
+    swells.update(t,Math.min(2.35,amplitude))
     sounds.syncWeather(weatherClock,uniforms.uRain.value)
     moon.visible=uniforms.uDay.value<1 && uniforms.uStorm.value<1
     moon.position.copy(camera.position).addScaledVector(uniforms.uMoon.value,9300)

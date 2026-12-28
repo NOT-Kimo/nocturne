@@ -80,6 +80,35 @@
     .choices button:hover { background:#ffffff14 }
     .choices [aria-pressed=true] { box-shadow:inset 0 0 0 1px #ffe1bf46 }
     .choices svg { width:22px; height:22px }
+    .views { display:flex; padding:3px; margin-bottom:12px; border-radius:14px; background:#02071355 }
+    .views button { flex:1; border-radius:11px; height:34px; color:var(--dim); font-size:12px }
+    .views [aria-pressed=true] { background:#fff1; color:var(--ink) }
+    .panel .option { display:flex; align-items:center; gap:10px; padding:0 10px; width:100%; border-radius:12px; text-align:left }
+    .option svg { color:var(--gold) }
+    .option [role=status] { font-size:11px; font-weight:400; margin-left:auto }
+    .option::after { content:""; width:13px; height:13px; border:1px solid #ffffff42; border-radius:50%; margin-left:auto }
+    .option[aria-pressed=true]::after { background:var(--gold); box-shadow:inset 0 0 0 3px #29262a; border-color:var(--gold) }
+    #living { margin-top:6px; background-color:#ffffff07 }
+    #living[aria-pressed=true] { background-color:#ffcf9220 }
+    #living::after { margin-left:0 }
+    #skies button { height:46px }
+    #skies i { width:46px; height:28px; border-radius:7px; box-shadow:inset 0 0 0 1px #fff2;
+      background:radial-gradient(circle at var(--sun,50% 38%),#fffbdc 0 2px,transparent 3px),
+        linear-gradient(var(--top-color),var(--edge) 74%,#252d48 75%,#0c1425) }
+    [value=midnight] i { --top-color:#080c18; --edge:#424767 }
+    [value=dawn] i { --top-color:#353864; --edge:#ffac78 }
+    [value=sunrise] i { --top-color:#709bd4; --edge:#ffcb82; --sun:40% 51% }
+    [value=sunset] i { --top-color:#963d65; --edge:#ff8c49; --sun:62% 64% }
+    [value=twilight] i { --top-color:#231c54; --edge:#bd6695 }
+    #skies :is([value=dawn],[value=twilight]) i { background:linear-gradient(var(--top-color),var(--edge) 74%,#252d48 75%,#0c1425) }
+    #cycle { display:flex; align-items:center; gap:9px; padding:12px 8px 2px; margin-top:8px; border-top:1px solid var(--line); cursor:pointer }
+    #cycle input { accent-color:var(--gold); width:16px; height:16px; margin:0 }
+    #reset-air { width:100%; height:38px; color:var(--gold); background:#fff1; border-radius:12px; margin-top:8px }
+    @media(max-height:580px) {
+      #weather-panel .levels input { height:24px }
+      #weather-panel .levels label + label { margin-top:3px }
+      #weather-panel .views, #weather-panel header { margin-bottom:5px }
+    }
     #weather-panel small { display:block; margin:12px 6px 4px; color:var(--dim); font:12px/1.5 system-ui }
     .levels { margin:14px 7px 0; font-weight:400 }
     .levels label { display:block }
@@ -127,6 +156,15 @@
     #wish { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(var(--bottom) + 72px); display:flex; gap:8px; align-items:center; border:1px solid #ffdca95c; background:#160e08ba; color:#ffdfae; transition:opacity .6s }
     body:has(.panel:not([hidden])) #wish { display:none }
     #wish:hover, #wish:focus-visible { border-color:#ffe1a9; background:#312012 }
+    /* Short windows have too little sea below the horizon for the dock. */
+    @media(max-width:899px) and (max-height:670px) {
+      nav { top:var(--top); bottom:auto }
+      .panel { top:calc(100% + 10px); bottom:auto }
+      #timeline { top:auto; bottom:var(--bottom) }
+      #timeline.compact #expand svg { transform:none }
+      #timeline:not(.compact) #expand svg { transform:rotate(180deg) }
+      #wish { top:calc(var(--top) + 66px); bottom:auto }
+    }
     #wish-text { position:absolute; width:min(80vw,420px); transform:translateX(-50%); text-align:center; text-shadow:0 1px 5px black,0 0 14px #481800; pointer-events:none; color:#fff1d4; font:italic clamp(19px,2.2vw,28px)/1.35 Georgia,serif; overflow-wrap:anywhere; text-wrap:balance }
     #wish-text:not(:empty)::before { content:""; position:absolute; inset:-20px -32px; z-index:-1; background:radial-gradient(ellipse,#160a03ba,transparent 72%) }
     dialog { width:min(370px,92vw); background:linear-gradient(150deg,#261911f7,#110f10fa); color:#ffe5be; border:1px solid #ffddab44; border-radius:22px; padding:26px; box-shadow:0 15px 60px #000a }
@@ -272,23 +310,54 @@
       </section>
       <button id="weather" aria-label="Weather" title="Weather" aria-controls="weather-panel" aria-expanded="false" class="named"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a5 5 0 1 1 .3-10A6.5 6.5 0 0 1 20 10a4.2 4.2 0 0 1-2 8Z"/></svg>Weather</button>
       <section id="weather-panel" class="panel" aria-label="Weather" hidden>
-        <header><h2>Weather</h2><button aria-label="Close weather"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
-        <div id="conditions" class="choices" role="group" aria-label="Weather">
-          <button value="clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.3A9 9 0 0 1 9.7 3.5a9 9 0 1 0 10.8 10.8ZM17 3v6M14 6h6"/></svg>Clear</button>
-          <button value="cloudy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a4 4 0 1 1 .3-8A6 6 0 0 1 18 12a3.5 3.5 0 0 1 0 7ZM5 7a6 6 0 0 1 10-2"/></svg>Cloudy</button>
-          <button value="rain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15a4 4 0 0 1 1-8 6 6 0 0 1 11.6 1A3.6 3.6 0 0 1 19 15M9 13l-2 6m7-6-3 9m6-6-1 3"/></svg>Rain</button>
-          <button value="storm" aria-label="Thunderstorm" title="Thunderstorm with lightning">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6.5 15H6a4 4 0 0 1-.1-8 6 6 0 0 1 11.6 1A3.6 3.6 0 0 1 18 15h-1.5"/>
-              <path d="m13 10-4.5 6h4l-2 6 6-8H12Z"/>
-            </svg>
-            Storm
-          </button>
+        <header><h2>Sky &amp; sea</h2><button aria-label="Close weather"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+        <div class="views" role="group" aria-label="Environment controls">
+          <button aria-controls="weather-view" aria-pressed="true">Weather</button>
+          <button aria-controls="time-view" aria-pressed="false">Time</button>
+          <button aria-controls="air-view" aria-pressed="false">Atmosphere</button>
         </div>
-        <div id="weather-levels" class="levels" hidden>
-          <label>Cloud cover <output></output><input aria-label="Cloud cover" name="clouds" type="range" min="10" max="100" value="55"></label>
-          <label>Rain intensity <output></output><input aria-label="Rain intensity" name="rain" type="range" min="0" max="100" value="75"></label>
-          <label>Lightning brightness <output></output><input aria-label="Lightning brightness" name="lightning" type="range" min="0" max="100" value="85"></label>
+        <div id="weather-view">
+          <div id="conditions" class="choices" role="group" aria-label="Weather">
+            <button value="clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.3A9 9 0 0 1 9.7 3.5a9 9 0 1 0 10.8 10.8ZM17 3v6M14 6h6"/></svg>Clear</button>
+            <button value="cloudy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a4 4 0 1 1 .3-8A6 6 0 0 1 18 12a3.5 3.5 0 0 1 0 7ZM5 7a6 6 0 0 1 10-2"/></svg>Cloudy</button>
+            <button value="rain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15a4 4 0 0 1 1-8 6 6 0 0 1 11.6 1A3.6 3.6 0 0 1 19 15M9 13l-2 6m7-6-3 9m6-6-1 3"/></svg>Rain</button>
+            <button value="storm" aria-label="Thunderstorm" title="Thunderstorm with lightning">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6.5 15H6a4 4 0 0 1-.1-8 6 6 0 0 1 11.6 1A3.6 3.6 0 0 1 18 15h-1.5"/>
+                <path d="m13 10-4.5 6h4l-2 6 6-8H12Z"/>
+              </svg>
+              Storm
+            </button>
+          </div>
+          <button id="living" class="option" value="live" aria-label="Evolving storm with lightning">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a10 10 0 0 1 17-2l1 2m0-5v5h-5M21 16a10 10 0 0 1-17 2l-1-2m0 5v-5h5M13 5l-5 8h5l-2 6 6-9h-5Z"/></svg>
+            Evolving storm <span role="status"></span>
+          </button>
+          <div id="weather-levels" class="levels" hidden>
+            <label>Cloud cover <output></output><input aria-label="Cloud cover" name="clouds" type="range" min="10" max="100" value="55"></label>
+            <label>Rain intensity <output></output><input aria-label="Rain intensity" name="rain" type="range" min="0" max="100" value="75"></label>
+            <label>Lightning brightness <output></output><input aria-label="Lightning brightness" name="lightning" type="range" min="0" max="100" value="85"></label>
+          </div>
+        </div>
+        <div id="time-view" hidden>
+          <div id="skies" role="group" aria-label="Time of day">
+            <button class="option" value="midnight"><i aria-hidden="true"></i>Midnight</button>
+            <button class="option" value="dawn"><i aria-hidden="true"></i>Dawn</button>
+            <button class="option" value="sunrise"><i aria-hidden="true"></i>Sunrise</button>
+            <button class="option" value="sunset"><i aria-hidden="true"></i>Sunset</button>
+            <button class="option" value="twilight"><i aria-hidden="true"></i>Twilight</button>
+          </div>
+          <label id="cycle"><input type="checkbox">Cycle every 30 seconds</label>
+        </div>
+        <div id="air-view" hidden>
+          <div class="levels">
+            <label>Fog <output></output><input aria-label="Fog" name="fog" type="range" min="0" max="100" value="0"></label>
+            <label>Wind speed <output></output><input aria-label="Wind speed" name="wind" type="range" min="0" max="100" value="50"></label>
+            <label>Wave intensity <output></output><input aria-label="Wave intensity" name="waves" type="range" min="0" max="100" value="50"></label>
+            <label>Cloud movement <output></output><input aria-label="Cloud movement" name="drift" type="range" min="0" max="100" value="50"></label>
+            <label>Moon brightness <output></output><input aria-label="Moon brightness" name="moonlight" type="range" min="0" max="100" value="100"></label>
+          </div>
+          <button id="reset-air">Reset atmosphere</button>
         </div>
         <small id="weather-note"></small>
       </section>

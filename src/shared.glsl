@@ -2,6 +2,9 @@ uniform sampler2D uNoise, uSea;
 uniform vec3 uMoon, uBoat, uSun;
 uniform float uStorm,uWeatherTime,uRain;
 uniform bool uFreeWeather;
+uniform bool uFront;
+uniform float uFog,uMoonlight,uWind,uWaves,uWindTime,uCloudTime,uEvening;
+uniform vec3 uMist;
 uniform vec4 uStrike;
 uniform sampler2D uBolt;
 uniform float uShower, uDawn, uDay;
@@ -39,7 +42,13 @@ vec3 bolt(vec2 bearing, float blur) {
     return textureLod(uBolt,uv,blur).rgb*veil;
 }
 float moonPower() {
-    return (1.-uStorm)*(.56+.44*uOpen) * (1.-.97*uEclipse);
+    return uMoonlight*(1.-uStorm)*(.56+.44*uOpen) * (1.-.97*uEclipse);
+}
+
+float frontCover(float altitude,float noise) {
+    if(!uFront) return uStorm;
+    float edge=1.38*uStorm-.16+.075*noise;
+    return (1.-smoothstep(edge-.15,edge+.21,altitude))*smoothstep(0.,.22,uStorm);
 }
 
 // The far side of the sky. Use the same folded profile in the sea reflection.

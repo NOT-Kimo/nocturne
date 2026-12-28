@@ -84,7 +84,7 @@ export function dock(wake) {
     else if(e.key==='Escape') close(true)
   })
   nav.addEventListener('keydown',e=>{
-    if(e.target.matches('input[type=range]') &&
+    if(e.target.matches('input') &&
       ['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Home','End',' ','Enter'].includes(e.key)) e.stopPropagation()
   })
 }
@@ -108,7 +108,7 @@ export function shootingStars() {
 
 function sliders(panel,scale) {
   const levels={}
-  for(const input of panel.querySelectorAll('input')) {
+  for(const input of panel.querySelectorAll('input[type=range]')) {
     const pref=preference(input.name,v=>+v>=+input.min && +v<=+input.max,input.defaultValue)
     input.value=pref.value
     function change() {
@@ -132,33 +132,73 @@ export function soundLevels() {
 
 export function weatherControl(guide,activate) {
   const button=document.querySelector('#weather')
-  const choices=document.querySelectorAll('#conditions button')
+  const choices=document.querySelectorAll('#conditions button, #living')
   const panel=document.querySelector('#weather-levels')
   const note=document.querySelector('#weather-note')
-  const levels=sliders(panel,100)
+  const views=document.querySelectorAll('#weather-panel .views button')
+  const skies=document.querySelectorAll('#skies button')
+  const cycle=document.querySelector('#cycle input')
+  const air=document.querySelector('#air-view .levels')
+  const status=document.querySelector('#living [role=status]')
+  const levels=sliders(document.querySelector('#weather-panel'),100)
   // Start clear on each visit. Lightning is always an explicit choice.
-  let mode='clear'
+  let mode='clear', time='midnight', view='weather-view'
   function display(engaged) {
-    button.toggleAttribute('data-active',!engaged && mode!=='clear')
+    const storm=mode==='storm'||mode==='live'
+    button.toggleAttribute('data-active',!engaged && (mode!=='clear'||time!=='midnight'||cycle.checked))
     for(const choice of choices) choice.setAttribute('aria-pressed',String(!engaged && choice.value===mode))
+    for(const sky of skies) sky.setAttribute('aria-pressed',String(!engaged && sky.value===time))
     panel.hidden=engaged || mode==='clear'
-    const visible={clouds:mode==='cloudy', rain:mode==='rain'||mode==='storm', lightning:mode==='storm'}
-    for(const input of panel.querySelectorAll('input')) {
-      input.parentElement.hidden=!visible[input.name]
-    }
-    note.textContent=engaged?'Choose weather to leave playback and explore.':
-      mode==='storm'?'Thunder and lightning continue until you change the weather.':
+    const visible={clouds:mode==='cloudy',rain:mode==='rain'||storm,lightning:storm}
+    for(const input of panel.querySelectorAll('input')) input.parentElement.hidden=!visible[input.name]
+    if(engaged || mode!=='live') report('')
+    note.textContent=engaged?'Changing the environment ends playback.':
+      view==='time-view'?'The sky and sea change together. Weather stays on.':
+      view==='air-view'?'Moon brightness is visible at night.':
+      mode==='live'?'Lightning starts in the distance. Rain builds, then clears. The cycle repeats.':
+      storm?'Thunder and lightning continue until you change the weather.':
       'Weather stays on while you explore. Shows use their own skies.'
   }
-  for(const choice of choices) choice.addEventListener('click',()=>{
+  function report(label='') {
+    if(status.textContent!==label) status.textContent=label
+  }
+  function apply() {
     guide.cancel()
-    mode=choice.value
     activate(mode)
     display(false)
+  }
+  function selectTime(value) {
+    time=value
+    display(false)
+  }
+  for(const item of views) item.addEventListener('click',()=>{
+    view=item.getAttribute('aria-controls')
+    for(const tab of views) {
+      tab.setAttribute('aria-pressed',String(tab===item))
+      document.getElementById(tab.getAttribute('aria-controls')).hidden=tab!==item
+    }
+    display(guide.engaged)
   })
-  panel.addEventListener('input',()=>activate(mode))
+  for(const choice of choices) choice.addEventListener('click',()=>{
+    mode=choice.value
+    apply()
+  })
+  for(const sky of skies) sky.addEventListener('click',()=>{
+    time=sky.value
+    apply()
+  })
+  cycle.addEventListener('change',apply)
+  panel.addEventListener('input',apply)
+  air.addEventListener('input',apply)
+  document.querySelector('#reset-air').addEventListener('click',()=>{
+    for(const input of air.querySelectorAll('input')) {
+      input.value=input.defaultValue
+      input.dispatchEvent(new Event('input'))
+    }
+    apply()
+  })
   display(false)
-  return {levels,display,get mode(){return mode}}
+  return {levels,display,report,selectTime,get mode(){return mode},get time(){return time},get cycle(){return cycle.checked}}
 }
 
 // Keep a wish in memory only while it is crossing the sky.

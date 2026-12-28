@@ -1,6 +1,6 @@
 attribute vec4 seed;
 uniform vec4 uSwells[SWELL_COUNT],uStrike;
-uniform float uWeatherTime,uRain,uPixel;
+uniform float uWeatherTime,uRain,uPixel,uWind;
 uniform bool uFreeWeather;
 varying vec2 vLocal;
 varying vec4 vLife;
@@ -31,7 +31,7 @@ void main() {
         vec4 w=uSwells[i];
         float k=length(w.xy);
         float phase=dot(w.xy,base)+w.w;
-        float a=w.z*(1.-smoothstep(16.,44.,range*k))*(1.+.56*uRain);
+        float a=w.z*(1.-smoothstep(16.,44.,range*k));
         y+=a*sin(phase);
         shift+=.88*w.xy*a*cos(phase)/k;
     }
@@ -53,7 +53,7 @@ void main() {
 #else
     float speed=7.6+2.4*size;
     float gust=.26+.095*sin(uWeatherTime*.94)+.046*sin(base.y*.17+uWeatherTime*1.7);
-    vec3 velocity=vec3(gust+.085*seed.z,-1.,.18)*speed;
+    vec3 velocity=vec3((gust+.085*seed.z)*uWind,-1.,.18*uWind)*speed;
     float flight=period-age;
     vec3 head=hit-flight*velocity;
     float exposure=.016+.017*size;

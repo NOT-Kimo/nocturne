@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import {randomSource} from './fields.js'
+import {proximity,stormPeriod} from './environment.js'
 import rainVertex from './rain.vert.glsl'
 import rainFragment from './rain.glsl'
 
 const smooth=THREE.MathUtils.smoothstep
-export const stormPeriod=54
 // Seconds, bearing, apparent height, power. A zero height is a sheet flash.
 export const strikes=[
   [5.7,.24,0,.44], [9.4,-.26,.3,.72], [13.5,-.05,0,.48],
@@ -99,27 +99,29 @@ export function thunderstorm(uniforms,reduced) {
   let last=-1
   Object.assign(uniforms,{
     uBolt:{value:channels}, uStrike:{value:new THREE.Vector4()},
-    uStorm:{value:0}, uRain:{value:0}, uWeatherTime:{value:0}, uFreeWeather:{value:false}
+    uStorm:{value:0}, uRain:{value:0}, uWeatherTime:{value:0}, uFreeWeather:{value:false}, uFront:{value:false}
   })
   const group=rainfall(uniforms)
   let cloud=0, rain=0, drift=0, lightning=null, bearing=0, previous=-1
   function approach(value,target,step) {
     return value+THREE.MathUtils.clamp(target-value,-step,step)
   }
-  group.update=(guide,camera,weather,dt)=>{
+  group.update=(guide,camera,weather,dt,local)=>{
     const {mode,levels}=weather
     const free=!guide.engaged
+    const front=local?.front
+    uniforms.uFront.value=!!front
     const t=guide.stormTime
     uniforms.uFreeWeather.value=free
     group.children[0].geometry.instanceCount=free?48000:19500
     if(free) {
       const wet=mode==='rain'||mode==='storm'
       const cover=mode==='cloudy' ? levels.clouds : mode==='rain' ? .8 : mode==='storm' ? 1 : 0
-      cloud=approach(cloud,cover,dt*.65)
-      rain=approach(rain,wet?levels.rain:0,dt*.8)
+      cloud=approach(cloud,front?.cover??cover,dt*.65)
+      rain=approach(rain,levels.rain*(front?.rain??(wet?1:0)),dt*.8)
       if(cloud || rain) drift+=dt
       // Keep the clouds and rainfall continuous across the lightning cycle.
-      lightning=mode==='storm'?(lightning??3)+dt:null
+      lightning=front?local.liveTime:mode==='storm'?(lightning??3)+dt:null
       uniforms.uStorm.value=cloud
       uniforms.uRain.value=rain
       uniforms.uWeatherTime.value=drift
@@ -133,11 +135,13 @@ export function thunderstorm(uniforms,reduced) {
     group.visible=uniforms.uRain.value>0
     const flashes=free?lightning:t
     if(lightning===null) previous=-1
-    updateStrike(free && flashes!==null?flashes%stormPeriod:t,camera,free,free?levels.lightning:1)
+    const near=front?proximity(flashes):1
+    const brightness=front?levels.lightning*(.32+.68*near)*smooth(cloud,0,.24):free?levels.lightning:1
+    updateStrike(free && flashes!==null?flashes%stormPeriod:t,camera,free,brightness,near)
     if(free ? !rain && lightning===null : t===null) return null
-    return {time:uniforms.uWeatherTime.value,flashes,free}
+    return {time:uniforms.uWeatherTime.value,flashes,free,live:!!front}
   }
-  function updateStrike(t,camera,free,brightness) {
+  function updateStrike(t,camera,free,brightness,near) {
     const strike=uniforms.uStrike.value
     strike.set(0,0,0,0)
     if(!t || !brightness) return
@@ -158,7 +162,7 @@ export function thunderstorm(uniforms,reduced) {
     const center=-Math.tan(camera.rotation.y)
     if(free && previous!==i) bearing=-camera.rotation.y+x*narrow
     previous=free?i:-1
-    strike.set(free?bearing:THREE.MathUtils.lerp(center,x,narrow),h,
+    strike.set(free?bearing:THREE.MathUtils.lerp(center,x,narrow),h*(.31+.69*near),
       brightness*power*(reduced.matches ? soft : sheet), h ? brightness*power*(reduced.matches ? soft : stroke) : 0)
   }
   return group

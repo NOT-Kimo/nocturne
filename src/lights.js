@@ -76,7 +76,7 @@ export function boatLamps(uniforms) {
   ],[1.16,.75, 1.38,.98, 1.38,1.12, 1.16,.79, .68,.94, .6,.87, .46,.86, .54,.76], [
     1,.76,.47, 1,.84,.61, 1,.87,.7, 1,.74,.47, 1,.86,.71, 1,.59,.31, 1,.27,.1, .67,.92,1
   ],uniforms,`
-    uniform float uPixel,uTime,uSignal,uZoom,uDay;
+    uniform float uPixel,uTime,uSignal,uZoom,uDay,uFog;
     varying float vCabin;
     void main(){
       vec4 v=modelViewMatrix*vec4(position,1.);
@@ -92,7 +92,7 @@ export function boatLamps(uniforms) {
         vStrength=aSize.y*.94;
         vCabin=smoothstep(1.65,4.5,size);
       }
-      vStrength*=1.-.94*uDay;
+      vStrength*=(1.-.94*uDay)*(1.-.9*uFog);
       if(position.y>7.) vStrength*=.17+.83*pow(.5+.5*sin(uTime*3.),5.);
     }`,`
     varying float vCabin;
@@ -114,12 +114,12 @@ export function makeGhost(uniforms) {
   const ghost = pointCloud([0,0,0],[1,1],[.32,.74,1.],uniforms,`
     uniform vec3 uMoon;
     uniform vec2 uView;
-    uniform float uEclipse,uOpen,uDay,uStorm;
+    uniform float uEclipse,uOpen,uDay,uStorm,uMoonlight;
     void main(){
       vec4 v=projectionMatrix*viewMatrix*vec4(uMoon,0.);
       vec2 p=v.xy/max(.01,v.w);
       vTint=aTint;
-      vStrength=(1.-smoothstep(.55,1.,length(p)))*.31*(1.-uEclipse)*uOpen*(1.-uDay)*(1.-uStorm);
+      vStrength=(1.-smoothstep(.55,1.,length(p)))*.31*(1.-uEclipse)*uOpen*(1.-uDay)*(1.-uStorm)*uMoonlight;
       gl_Position=vec4(-p*vec2(.63,1.04)-vec2(.038,0.),.1,1.);
       gl_PointSize=uView.y*.058;
     }`,`

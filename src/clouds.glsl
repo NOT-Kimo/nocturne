@@ -17,7 +17,7 @@ float cloudMass(vec3 p) {
     return n;
 }
 vec3 squall(vec3 d) {
-    float t=uWeatherTime;
+    float t=uFreeWeather?uCloudTime:uWeatherTime;
     vec2 bearing=stormBearing(d);
     vec2 uv=bearing;
     // Keep the cloud field fixed as each new strike chooses a bearing.
@@ -83,5 +83,9 @@ vec3 squall(vec3 d) {
     vec3 fogLight=vec3(37.,54.,73.)+blue*.26*glow+flash*(.14+.71*gauss((uv.x-uStrike.x)/.26));
     sky=mix(sky,fogLight,exp(-h*27.)*.82);
     vec3 hot=max(vec3(0.),sky-150.);
-    return sky-hot*hot/(hot+vec3(77.,86.,113.));
+    sky-=hot*hot/(hot+vec3(77.,86.,113.));
+    // Low sunlight reaches the mist under a daylit storm front.
+    vec3 tint=mix(vec3(121.,80.,54.),vec3(147.,53.,68.),uEvening);
+    float sunward=exp(-2.5*length(normalize(d.xz)-normalize(uSun.xz)));
+    return sky+uDay*(vec3(24.,26.,30.)+tint*sunward*exp(-h*5.)*(1.-.66*uRain));
 }

@@ -1,7 +1,8 @@
 import { soundLevels } from './controls.js'
 import { musicEditor } from './music.js'
 // The ocean and interaction recordings are embedded for offline playback.
-import { strikes, stormPeriod } from './storm.js'
+import { strikes } from './storm.js'
+import { proximity, frontAt, stormPeriod } from './environment.js'
 import rain from './audio/rain.mp3'
 import thunder from './audio/thunder.mp3'
 import tide from './audio/tide.mp3'
@@ -154,7 +155,7 @@ export function soundscape() {
       if(weather.size) stopWeather()
       return
     }
-    const {time,flashes,free}=clock
+    const {time,flashes,free,live}=clock
     const now=ctx.currentTime
     function layer(id,buffer,age,rate,gain,pan,cutoff) {
       const loop=id==='rain'
@@ -185,11 +186,16 @@ export function soundscape() {
     if(intensity>0 || weather.has('rain')) layer('rain',scores.rain,time,1,intensity*levels.ocean*1.35,.03,16300)
     if(flashes===null) return stopWeather(true)
     strikes.forEach(([at,x,height,power],i)=>{
-      const delay=height?1.42+(1.12-power)*4.5:4.3
+      const since=flashes-at
+      if(since<0) return
+      const age=free?since%stormPeriod:since
+      const when=flashes-age
+      const near=live?proximity(when):1
+      const delay=(height?1.42+(1.12-power)*4.5:4.3)+4*(1-near)
       const rate=.72+.21*Math.sin(i*1.75)+.09*power
       const strength=(height ? .76 : .36)*power*(free?1:Math.min(1,(60-time)/2))
-      const age=flashes-at-delay
-      layer(i,scores.thunder,free?age%stormPeriod:age,rate,strength,x*2.1,height?900+power**4*5100:360)
+      const gain=live?(.25+.75*near)*Math.min(1,frontAt(when).cover*4):1
+      if(gain>0) layer(i,scores.thunder,age-delay,rate,strength*gain,x*2.1,height?470+near*(430+power**4*5100):360)
     })
   }
 

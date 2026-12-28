@@ -26,7 +26,7 @@ void glints(vec2 point,float compress,float scale,out vec3 a,out vec3 b) {
     vec2 p=point*compress*scale;
     vec2 dx=across*compress*scale;
     vec2 dy=along*compress*compress*scale;
-    vec2 drift=vec2(.022,.094)*uTime;
+    vec2 drift=vec2(.022,.094)*uWindTime;
     a=textureGrad(uSea,(p-drift)/9.4,dx/9.4,dy/9.4).rgb-.5;
     b=textureGrad(uSea,(p+.058*a.rg-drift*.61)/3.5,dx/3.5,dy/3.5).rgb-.5;
 }
@@ -40,7 +40,7 @@ void main() {
     float grazing=max(.022,-d.y-dot(d.xz,vShift));
     across=vec2(look.y,-look.x)*footprint;
     along=look*(footprint/grazing);
-    float t=uTime;
+    float t=uWindTime;
     vec2 p=vPos.xz+vShift*1.23;
     vec2 roll,wind;
     if(uSpectral) {
@@ -87,6 +87,13 @@ void main() {
     slope=mix(slope,vShift*.63,farWeight*(.38+.4*uZoom));
     slope-=farWeight*(.24+.76*haze)*(.42*grainA.rg+.31*grainB.rg);
     float height=(a.b+.5*b.b+.27*c.b)*(1.-.75*farWeight)+.88*broken;
+    // Keep the long swells moving at their dispersion speed. The wind
+    // controls the short ripples independently of wave height.
+    float chopScale=(.18+.82*sqrt(uWaves))*(.5+.5*min(1.65,uWind));
+    slope=vShift+(slope-vShift)*chopScale;
+    height*=chopScale;
+    fine*=chopScale;
+    broken*=chopScale;
     float plankton = 0.;
     float foam = 0.;
     for(int i=0;i<6;i++) {
@@ -199,7 +206,7 @@ void main() {
     float polar = smoothstep(.22,1.12,1.-az);
     if (polar > 0.) {
         float phi = atan(refl.x,refl.z);
-        float band = curtain(phi,t);
+        float band = curtain(phi,uTime);
         float bend = refl.y-band;
         float curtainLight = .27+.46*gauss(bend/.17)+.28*gauss((bend-.02)/.064);
         float folds = .64+.31*cos(6.*phi+.18*t)+.18*sin(22.*phi+t*.063);
@@ -209,6 +216,45 @@ void main() {
     // Dim skylight on the faces of nearby swells.
     float rim = sat(.34+.5*soft+.73*vPos.y+.34*vShift.y+1.32*slope.x);
     water += vec3(10.,17.,25.)*smoothstep(.069,.35,-d.y)*rim*rim;
+    if(uDay>0.) {
+        float rise=smoothstep(9.,41.,uDawn);
+        float sun=smoothstep(-.018,.013,uSun.y);
+        float x=length(look-normalize(uSun.xz));
+        float warm=gauss(x/.48);
+        vec3 deep=mix(vec3(28.,23.,61.),vec3(42.,71.,109.),rise);
+        vec3 peach=mix(vec3(188.,70.,96.),vec3(255.,161.,113.),rise);
+        deep=mix(deep,vec3(43.,24.,66.),uEvening);
+        peach=mix(peach,mix(vec3(163.,58.,122.),vec3(251.,103.,54.),rise),uEvening);
+        float elevation=sat(abs(refl.y));
+        vec3 horizon=mix(peach*.66,peach,warm);
+        vec3 high=mix(vec3(62.,47.,99.),vec3(95.,147.,186.),rise);
+        high=mix(high,vec3(85.,53.,126.),uEvening);
+        vec3 reflection=mix(high,horizon,exp(-elevation*4.1));
+        reflection=mix(reflection,sky,(.79-.32*unresolved)*visible);
+        vec3 transmitted=deep*.72+vec3(9.,47.,50.)*crest*(.45+.55*rise);
+        float reflectance=mix(.27+.60*fresnel,.68,max(distant,.48*unresolved));
+        reflectance*=.83+.17*smoothstep(-.10,.06,refl.y);
+        vec3 day=mix(transmitted,reflection,reflectance);
+        day=mix(day,deep*.43+peach*(.26+.21*warm),.37*unresolved);
+        day*=.88+(.18-.11*unresolved)*(shelter-.5)+.19*height+.24*fine;
+        day+=vec3(16.,12.,10.)*rim*rim;
+        // A low sun selects a narrow set of facets. Broaden the lobe
+        // with distance to integrate unresolved glitter near the horizon.
+        vec2 target=(uSun.xz-d.xz)/max(.055,uSun.y-d.y);
+        vec2 tilt=slope-target;
+        float variance=mix(.0015,.012,smoothstep(.008,.22,footprint));
+        float l2=dot(tilt,tilt);
+        float gleam=exp(-l2/variance)*(.0029/variance);
+        float halo=exp(-l2/(.023+variance));
+        float facets=sat(.54+.7*height+.86*f.b+.87*c.r+1.6*fine+.47*slope.y);
+        float path=(.64*halo+2.3*gleam)*(.32+1.9*facets*facets)*(.58+.55*shelter);
+        float width=.013+.22*abs(d.y)+.013*scatter;
+        day+=vec3(74.,41.,11.)*gauss(x/(width*3.6))*(.24+.76*sun)*(.32+facets);
+        vec3 sunlight=vec3(330.,249.,161.)*path*sun;
+        day+=sunlight/(1.+sunlight*.00235);
+        day=mix(day,peach*(.53+.31*warm),.45*exp(245.*d.y));
+        water=mix(water,day,uDay);
+    }
     if(uStorm>0.) {
         // Cloud light, isolated glints from the return stroke and a diffuse
         // column scattered by rain and spray behind the boat.
@@ -216,7 +262,7 @@ void main() {
         float crosswind=x-uStrike.x;
         float flash=uStrike.z;
         float column=gauss(crosswind/.27);
-        vec3 steel=vec3(39.,60.,87.);
+        vec3 steel=vec3(39.,60.,87.)+uDay*vec3(34.,31.,26.);
         vec3 light=vec3(145.,165.,225.);
         vec3 lowSky=steel*(1.27-.65*smoothstep(.0,.46,abs(refl.y)));
         lowSky+=light*flash*(.19+.92*column);
@@ -237,7 +283,7 @@ void main() {
         sea=mix(sea,mist,.84*exp(128.*d.y));
         vec3 hot=max(vec3(0.),sea-172.);
         sea-=hot*hot/(hot+vec3(95.,106.,150.));
-        water=mix(water,sea,uStorm);
+        water=mix(water,sea,mix(uStorm,frontCover(uSun.y,.5),uDay));
     }
     // A broken, amber thread below the lights of the distant boat.
     vec3 boat = uBoat-cameraPosition;
@@ -272,46 +318,11 @@ void main() {
         water+=uShower*(vec3(9.,17.,33.)*(.52+.63*soft)
               +streak*(21.+150.*facets*facets)*shelter)*(.36+.64*fresnel);
     }
-    if(uDay>0.) {
-        float rise=smoothstep(9.,41.,uDawn);
-        float sun=smoothstep(-.018,.013,uSun.y);
-        float x=length(look-normalize(uSun.xz));
-        float warm=gauss(x/.48);
-        vec3 deep=mix(vec3(28.,23.,61.),vec3(42.,71.,109.),rise);
-        vec3 peach=mix(vec3(188.,70.,96.),vec3(255.,161.,113.),rise);
-        float elevation=sat(abs(refl.y));
-        vec3 horizon=mix(peach*.66,peach,warm);
-        vec3 high=mix(vec3(62.,47.,99.),vec3(95.,147.,186.),rise);
-        vec3 reflection=mix(high,horizon,exp(-elevation*4.1));
-        reflection=mix(reflection,sky,(.79-.32*unresolved)*visible);
-        vec3 transmitted=deep*.72+vec3(9.,47.,50.)*crest*(.45+.55*rise);
-        float reflectance=mix(.27+.60*fresnel,.68,max(distant,.48*unresolved));
-        reflectance*=.83+.17*smoothstep(-.10,.06,refl.y);
-        vec3 day=mix(transmitted,reflection,reflectance);
-        day=mix(day,deep*.43+peach*(.26+.21*warm),.37*unresolved);
-        day*=.88+(.18-.11*unresolved)*(shelter-.5)+.19*height+.24*fine;
-        day+=vec3(16.,12.,10.)*rim*rim;
-        // A low sun selects a narrow set of facets. Broaden the lobe
-        // with distance to integrate unresolved glitter near the horizon.
-        vec2 target=(uSun.xz-d.xz)/max(.055,uSun.y-d.y);
-        vec2 tilt=slope-target;
-        float variance=mix(.0015,.012,smoothstep(.008,.22,footprint));
-        float l2=dot(tilt,tilt);
-        float gleam=exp(-l2/variance)*(.0029/variance);
-        float halo=exp(-l2/(.023+variance));
-        float facets=sat(.54+.7*height+.86*f.b+.87*c.r+1.6*fine+.47*slope.y);
-        float path=(.64*halo+2.3*gleam)*(.32+1.9*facets*facets)*(.58+.55*shelter);
-        float width=.013+.22*abs(d.y)+.013*scatter;
-        day+=vec3(74.,41.,11.)*gauss(x/(width*3.6))*(.24+.76*sun)*(.32+facets);
-        vec3 sunlight=vec3(330.,249.,161.)*path*sun;
-        day+=sunlight/(1.+sunlight*.00235);
-        day=mix(day,peach*(.53+.31*warm),.45*exp(245.*d.y));
-        water=mix(water,day,uDay);
-    }
     // Broken flecks of aerated water on the most compressed crests.
     float froth=smoothstep(.168,.255,vCompression+.25*height);
     float lace=smoothstep(.02,.33,c.b+f.b*.76+m.b*.64);
     water+=mix(vec3(38.,54.,66.),vec3(160.,153.,143.),uDay)*froth*lace*(.35+.65*rim);
+    if(uFog>0.) water=mix(water,uMist,uFog*(1.-exp(-range*(.0025+.009*uFog))));
     vec2 screen=gl_FragCoord.xy/uView-.5;
     gl_FragColor=vec4(water*(1.-.48*dot(screen,screen))/255.,1.);
 }

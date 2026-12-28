@@ -93,10 +93,13 @@ export function makeSwells() {
     const heading=(rand()-.5)*1.05+(i%3===2?-.72:.5)
     const amplitude=(.017+.017*rand())/k
     const wave=new THREE.Vector4(k*Math.sin(heading),k*Math.cos(heading),amplitude,0)
-    return {wave,k,phase:rand()*Math.PI*2,omega:Math.sqrt(9.81*k)}
+    return {wave,k,amplitude,phase:rand()*Math.PI*2,omega:Math.sqrt(9.81*k)}
   })
-  function update(time) {
-    for(const w of waves) w.wave.w=w.phase-w.omega*time
+  function update(time,scale=1) {
+    for(const w of waves) {
+      w.wave.z=w.amplitude*scale
+      w.wave.w=w.phase-w.omega*time
+    }
   }
   // Invert the horizontal displacement before intersecting a touch ray
   // with the water. No readback from the GPU is required.

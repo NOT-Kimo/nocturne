@@ -63,10 +63,19 @@ export function daybreak(uniforms,moon,canvas) {
     return {bird,phase:random()*6,depth:i<5?93+random()*41:56+random()*59,
       start:i<5?25+i*1.15:37+(i-5)*1.36, height:.046+random()*.087}
   })
-  uniforms.uSun={value:new THREE.Vector3()}
+  uniforms.uSun={value:new THREE.Vector3(0,0,-1)}
   uniforms.uDay={value:0}
   uniforms.uDawn={value:0}
-  flock.update=seconds=>{
+  flock.update=(seconds,local)=>{
+    if(local) {
+      if(canvas.style.opacity) canvas.style.opacity=''
+      uniforms.uDay.value=local.day
+      uniforms.uDawn.value=local.dawn
+      uniforms.uSun.value.set(local.azimuth,(local.dawn-23.8)*.00365,-1).normalize()
+      uniforms.uMoon.value.copy(moon)
+      flock.visible=false
+      return
+    }
     if(seconds===null && uniforms.uDawn.value===0) return
     const t=seconds??0
     // Fade through black back into the opening moonlight for the loop.

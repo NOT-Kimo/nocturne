@@ -13,7 +13,7 @@ void main() {
         vec4 w=uSwells[i];
         float k=length(w.xy);
         float phase=dot(w.xy,p)+w.w;
-        float a=w.z*(1.+.56*uRain)*(1.-smoothstep(16.,44.,length(position.xz)*k));
+        float a=w.z*(1.-smoothstep(16.,44.,length(position.xz)*k));
         float h=a*sin(phase);
         vec2 gradient=w.xy*a*cos(phase);
         y+=h;

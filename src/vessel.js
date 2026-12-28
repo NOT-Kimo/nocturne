@@ -16,6 +16,7 @@ export function trawler(uniforms, renderer, makeLamps) {
   // so turning the boat cannot swap the depth order of two coplanar faces.
   const glass=new THREE.ShaderMaterial({
     side:THREE.DoubleSide,
+    uniforms:{uFog:uniforms.uFog,uMist:uniforms.uMist},
     vertexShader:`
       varying vec3 local;
       void main() {
@@ -23,6 +24,8 @@ export function trawler(uniforms, renderer, makeLamps) {
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`
+      uniform float uFog;
+      uniform vec3 uMist;
       varying vec3 local;
       void main() {
         float altitude=clamp((local.y-3.04)/.66,0.,1.);
@@ -31,7 +34,7 @@ export function trawler(uniforms, renderer, makeLamps) {
         brightness*=1.-.13*smoothstep(.81,1.,altitude);
         brightness*=1.-.17*(1.-smoothstep(0.,.20,altitude));
         vec3 glazing=mix(vec3(1.,.61,.31),vec3(1.,.81,.51),hot);
-        gl_FragColor=vec4(glazing*brightness,1.);
+        gl_FragColor=vec4(mix(glazing*brightness,uMist/255.,uFog),1.);
       }`
   })
   const rubber=coat(0x17171b,.84)
@@ -122,8 +125,11 @@ export function trawler(uniforms, renderer, makeLamps) {
     // All of our composite passes use display-referred values, including
     // the reflected camera. Convert the PBR output just once in either path.
     if(mat.isMeshStandardMaterial) mat.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>',
-        'gl_FragColor=sRGBTransferOETF(gl_FragColor);')
+      shader.uniforms.uFog=uniforms.uFog
+      shader.uniforms.uMist=uniforms.uMist
+      shader.fragmentShader='uniform float uFog; uniform vec3 uMist;\n'+
+        shader.fragmentShader.replace('#include <colorspace_fragment>',
+          'gl_FragColor=sRGBTransferOETF(gl_FragColor); gl_FragColor.rgb=mix(gl_FragColor.rgb,uMist/255.,uFog);')
     }
     const mesh=new THREE.Mesh(mergeGeometries(parts),mat)
     mesh.castShadow=mesh.receiveShadow=true
@@ -161,7 +167,7 @@ export function trawler(uniforms, renderer, makeLamps) {
   function prepare(camera) {
     const t=uniforms.uTime.value, signal=uniforms.uSignal.value
     deck.intensity=2.3+.16*Math.cos(t*.76)+signal*8.
-    key.intensity=1.42*(1-.95*uniforms.uEclipse.value)
+    key.intensity=1.42*(1-.95*uniforms.uEclipse.value)*THREE.MathUtils.lerp(uniforms.uMoonlight.value,1.6,uniforms.uDay.value)
     boat.updateMatrixWorld()
     ndc.copy(boat.position).project(camera)
     const inView=ndc.z<1 && Math.abs(ndc.x)<2.3 && Math.abs(ndc.y)<2

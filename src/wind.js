@@ -56,7 +56,7 @@ export function windWaves(renderer,uniforms) {
   })
   uniforms.uChop={value:result.texture}
   uniforms.uSpectral={value:true}
-  const params={seed:{value:spectrum()},seconds:uniforms.uTime,
+  const params={seed:{value:spectrum()},seconds:uniforms.uWindTime,
     source:{value:null},stride:{value:0},vertical:{value:false}}
   const makePass=fragmentShader=>{
     const pass=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
@@ -96,8 +96,8 @@ export function windWaves(renderer,uniforms) {
     }`)
   let last
   return camera=>{
-    if(last===uniforms.uTime.value) return
-    last=uniforms.uTime.value
+    if(last===uniforms.uWindTime.value) return
+    last=uniforms.uWindTime.value
     const previous=renderer.getRenderTarget()
     let current=a
     renderer.setRenderTarget(current)
