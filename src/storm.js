@@ -4,6 +4,7 @@ import rainVertex from './rain.vert.glsl'
 import rainFragment from './rain.glsl'
 
 const smooth=THREE.MathUtils.smoothstep
+export const stormPeriod=54
 // Seconds, bearing, apparent height, power. A zero height is a sheet flash.
 export const strikes=[
   [5.7,.24,0,.44], [9.4,-.26,.3,.72], [13.5,-.05,0,.48],
@@ -69,7 +70,8 @@ function rainfall(uniforms) {
   geometry.setAttribute('position',plane.attributes.position)
   const rand=randomSource(904)
   const seeds=[]
-  for(let i=0;i<19500;i++){
+  // The tour looks forward. In free view, spread drops around the full horizon.
+  for(let i=0;i<48000;i++){
     const z=5+Math.pow(rand(),1.54)*84
     seeds.push((rand()-.5)*(z*2.6+19),-z,rand(),rand())
   }
@@ -97,19 +99,48 @@ export function thunderstorm(uniforms,reduced) {
   let last=-1
   Object.assign(uniforms,{
     uBolt:{value:channels}, uStrike:{value:new THREE.Vector4()},
-    uStorm:{value:0}, uRain:{value:0}, uWeatherTime:{value:0}
+    uStorm:{value:0}, uRain:{value:0}, uWeatherTime:{value:0}, uFreeWeather:{value:false}
   })
   const group=rainfall(uniforms)
-  group.update=(seconds,camera)=>{
-    const t=seconds??0
-    const rain=smooth(t,9,26)*(1-smooth(t,43,56))
-    uniforms.uStorm.value=smooth(t,0,10)*(1-smooth(t,48,60))
-    uniforms.uRain.value=rain
-    uniforms.uWeatherTime.value=t
-    group.visible=rain>0
+  let cloud=0, rain=0, drift=0, lightning=null, bearing=0, previous=-1
+  function approach(value,target,step) {
+    return value+THREE.MathUtils.clamp(target-value,-step,step)
+  }
+  group.update=(guide,camera,weather,dt)=>{
+    const {mode,levels}=weather
+    const free=!guide.engaged
+    const t=guide.stormTime
+    uniforms.uFreeWeather.value=free
+    group.children[0].geometry.instanceCount=free?48000:19500
+    if(free) {
+      const wet=mode==='rain'||mode==='storm'
+      const cover=mode==='cloudy' ? levels.clouds : mode==='rain' ? .8 : mode==='storm' ? 1 : 0
+      cloud=approach(cloud,cover,dt*.65)
+      rain=approach(rain,wet?levels.rain:0,dt*.8)
+      if(cloud || rain) drift+=dt
+      // Keep the clouds and rainfall continuous across the lightning cycle.
+      lightning=mode==='storm'?(lightning??3)+dt:null
+      uniforms.uStorm.value=cloud
+      uniforms.uRain.value=rain
+      uniforms.uWeatherTime.value=drift
+    } else {
+      cloud=rain=0
+      lightning=null
+      uniforms.uStorm.value=t===null?0:smooth(t,0,10)*(1-smooth(t,48,60))
+      uniforms.uRain.value=t===null?0:smooth(t,9,26)*(1-smooth(t,43,56))
+      uniforms.uWeatherTime.value=t??0
+    }
+    group.visible=uniforms.uRain.value>0
+    const flashes=free?lightning:t
+    if(lightning===null) previous=-1
+    updateStrike(free && flashes!==null?flashes%stormPeriod:t,camera,free,free?levels.lightning:1)
+    if(free ? !rain && lightning===null : t===null) return null
+    return {time:uniforms.uWeatherTime.value,flashes,free}
+  }
+  function updateStrike(t,camera,free,brightness) {
     const strike=uniforms.uStrike.value
     strike.set(0,0,0,0)
-    if(!t) return
+    if(!t || !brightness) return
     const i=strikes.findLastIndex(s=>t>=s[0]-.36)
     if(i<0) return
     const [at,x,h,power]=strikes[i], age=t-at+1e-6
@@ -125,8 +156,10 @@ export function thunderstorm(uniforms,reduced) {
     const soft=.28*Math.exp(-((age-.22)**2)/.18)
     const narrow=Math.min(1,camera.aspect/1.1)
     const center=-Math.tan(camera.rotation.y)
-    strike.set(THREE.MathUtils.lerp(center,x,narrow),h,
-      power*(reduced.matches ? soft : sheet), h ? power*(reduced.matches ? soft : stroke) : 0)
+    if(free && previous!==i) bearing=-camera.rotation.y+x*narrow
+    previous=free?i:-1
+    strike.set(free?bearing:THREE.MathUtils.lerp(center,x,narrow),h,
+      brightness*power*(reduced.matches ? soft : sheet), h ? brightness*power*(reduced.matches ? soft : stroke) : 0)
   }
   return group
 }

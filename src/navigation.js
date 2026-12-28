@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { cinematicBars } from './controls.js'
+import { cinematicBars, dock } from './controls.js'
 
 const { clamp, degToRad, radToDeg } = THREE.MathUtils
 const turn = 2 * Math.PI
@@ -23,7 +23,7 @@ export function navigation(camera, canvas, home, touch, toggle, reset, moon, gui
     document.body.classList.add('awake')
     idle=setTimeout(()=>document.body.classList.remove('awake'),2600)
   }
-  document.querySelector('nav').addEventListener('click',wake)
+  dock(wake)
   function applyLimits() {
     to.pitch = clamp(to.pitch, -1.43, 1.42)
     to.fov = clamp(to.fov, 2.1, 84)
@@ -168,6 +168,7 @@ export function navigation(camera, canvas, home, touch, toggle, reset, moon, gui
   fullButton.addEventListener('click',fullscreen)
   document.addEventListener('fullscreenchange',()=>{
     fullButton.ariaLabel=document.fullscreenElement?'Exit fullscreen':'Fullscreen'
+    fullButton.querySelector('span').textContent=fullButton.ariaLabel
     fullButton.title=fullButton.ariaLabel+' (F)'
   })
   document.addEventListener('keydown',e=>{
@@ -177,7 +178,7 @@ export function navigation(camera, canvas, home, touch, toggle, reset, moon, gui
       case 'c': if(!e.repeat) toggleCinema(); break
       case 'Home': case 'r': goHome(); break
       case 'f': if(!e.repeat) fullscreen(); break
-      case ' ': if(e.target.tagName==='BUTTON' && !(guide.engaged && e.target.matches('#shower,#fireworks,#lanterns,#storm,#sunrise,#chapters button'))) return
+      case ' ': if(e.target.tagName==='BUTTON' && !(guide.engaged && e.target.matches('#scenes[aria-expanded=false],#chapters button'))) return
         if(!e.repeat) guide.engaged?guide.pauseResume():toggle()
         break
       case 'ArrowUp': rotate(0,37); break

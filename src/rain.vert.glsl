@@ -1,11 +1,14 @@
 attribute vec4 seed;
 uniform vec4 uSwells[SWELL_COUNT],uStrike;
 uniform float uWeatherTime,uRain,uPixel;
+uniform bool uFreeWeather;
 varying vec2 vLocal;
 varying vec4 vLife;
 
 void main() {
     vec2 base=seed.xy;
+    float angle=6.2831853*base.x/(-base.y*2.6+19.);
+    if(uFreeWeather) base=-seed.y*vec2(sin(angle),-cos(angle));
     float range=length(base-cameraPosition.xz);
     float size=fract(seed.z*231.7);
     float period=2.31+.91*seed.w;
@@ -35,17 +38,18 @@ void main() {
     vec3 hit=vec3(base.x+shift.x,y,base.y+shift.y);
     vec4 projected=projectionMatrix*viewMatrix*vec4(hit,1.);
     float pixel=max(.001,projected.w*uPixel);
-    float lit=exp(-3.*abs(base.x/(-base.y)-uStrike.x));
+    float offset=uFreeWeather ? 2.*sin(.5*(angle-uStrike.x)) : base.x/(-base.y)-uStrike.x;
+    float lit=exp(-3.*abs(offset));
     float brightness=(.37+.63*size)*activeRain*(1.+uStrike.z*(1.+1.6*lit));
 #if IMPACT
     // Orient the ripple's minor axis to the grazing angle at this drop.
     float radius=.113+.143*size;
-    float angle=clamp((cameraPosition.y-y)/range,.065,.92);
+    float grazing=clamp((cameraPosition.y-y)/range,.065,.92);
     vLocal=vec2(position.x,position.y*1.28+.26);
     projected.xy+=vec2(projectionMatrix[0][0],projectionMatrix[1][1])*vLocal*radius*2.;
     // Bias toward the eye by the depth of the forward half of the ring.
     projected.z-=min(.055,6.*radius/max(1.,projected.w));
-    vLife=vec4(age,angle,pixel/radius,brightness*(1.-smoothstep(17.,52.,range)));
+    vLife=vec4(age,grazing,pixel/radius,brightness*(1.-smoothstep(17.,52.,range)));
 #else
     float speed=7.6+2.4*size;
     float gust=.26+.095*sin(uWeatherTime*.94)+.046*sin(base.y*.17+uWeatherTime*1.7);

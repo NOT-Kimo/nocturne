@@ -9,6 +9,15 @@ export function timeline(chapters,seek,pauseResume) {
   const played=document.querySelector('#played')
   const transport=document.querySelector('#transport')
   const list=document.querySelector('#chapters')
+  const expand=document.querySelector('#expand')
+  const chapterLabel=document.querySelector('#chapter')
+  function setExpanded(show) {
+    panel.classList.toggle('compact',!show)
+    expand.setAttribute('aria-expanded',String(show))
+    expand.ariaLabel=expand.title=show?'Minimize timeline':'Expand timeline'
+  }
+  setExpanded(false)
+  expand.addEventListener('click',()=>setExpanded(panel.classList.contains('compact')))
   let active, resume=false
   const links=chapters.map(([time,name])=>{
     const button=document.createElement('button')
@@ -21,9 +30,11 @@ export function timeline(chapters,seek,pauseResume) {
   function position(time) {
     const elapsed=time-Number(range.min)
     range.value=time
+    range.style.setProperty('--level',100*elapsed/(range.max-range.min)+'%')
     const chapter=chapters.findLastIndex(([start])=>time>=start)
     if(chapter!==active) {
       active=chapter
+      chapterLabel.textContent=chapters[chapter][1]
       links.forEach((link,i)=>link.setAttribute('aria-current',String(active===i)))
     }
     const label=timestamp(elapsed)

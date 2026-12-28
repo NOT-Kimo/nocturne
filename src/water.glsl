@@ -212,7 +212,7 @@ void main() {
     if(uStorm>0.) {
         // Cloud light, isolated glints from the return stroke and a diffuse
         // column scattered by rain and spray behind the boat.
-        float x=d.x/max(.05,-d.z);
+        float x=stormBearing(d).x;
         float crosswind=x-uStrike.x;
         float flash=uStrike.z;
         float column=gauss(crosswind/.27);

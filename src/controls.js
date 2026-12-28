@@ -31,65 +31,89 @@ export function cinematicBars() {
   return toggle
 }
 
-export function shootingStars() {
-  const toggle=document.querySelector('#stars')
-  const menu=document.querySelector('#star-modes')
-  const choices=Array.from(menu.querySelectorAll('button'))
-  const pref=preference('stars',v=>choices.some(c=>c.value===v),'random')
-  function showMenu(open) {
-    toggle.setAttribute('aria-expanded',String(open))
-    menu.hidden=!open
+export function dock(wake) {
+  const nav=document.querySelector('nav')
+  const hide=document.querySelector('#hide-ui')
+  const restore=document.querySelector('#restore-ui')
+  let open
+  function close(focus=false) {
+    if(!open) return
+    const trigger=open.previousElementSibling
+    trigger.setAttribute('aria-expanded','false')
+    open.hidden=true
+    open=null
+    if(focus) trigger.focus({preventScroll:true})
   }
+  for(const panel of nav.querySelectorAll('.panel')) {
+    const trigger=panel.previousElementSibling
+    trigger.addEventListener('click',()=>{
+      const show=panel.hidden
+      close()
+      if(!show) return
+      open=panel
+      trigger.setAttribute('aria-expanded','true')
+      panel.hidden=false
+      panel.scrollTop=0
+    })
+    panel.querySelector('header button').addEventListener('click',()=>close(true))
+  }
+  nav.addEventListener('click',e=>{
+    if(e.target.closest('#scenes-panel .row-button,#home')) close(true)
+    if(e.target.closest('#tour,#sound')) close()
+    wake()
+  })
+  document.addEventListener('pointerdown',e=>{
+    if(!nav.contains(e.target)) close()
+  })
+  document.addEventListener('focusin',e=>{
+    if(!nav.contains(e.target) && !e.target.closest('dialog')) close()
+  })
+  function visible(show) {
+    close()
+    document.body.classList.toggle('ui-hidden',!show)
+    if(show) hide.focus({preventScroll:true})
+    else document.querySelector('canvas').focus({preventScroll:true})
+    wake()
+  }
+  hide.addEventListener('click',()=>visible(false))
+  restore.addEventListener('click',()=>visible(true))
+  document.addEventListener('keydown',e=>{
+    if(e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+    const hidden=document.body.classList.contains('ui-hidden')
+    if(e.key.toLowerCase()==='h' || (hidden && e.key==='Escape')) visible(hidden)
+    else if(e.key==='Escape') close(true)
+  })
+  nav.addEventListener('keydown',e=>{
+    if(e.target.matches('input[type=range]') &&
+      ['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Home','End',' ','Enter'].includes(e.key)) e.stopPropagation()
+  })
+}
+
+export function shootingStars() {
+  const choices=Array.from(document.querySelectorAll('#star-modes button'))
+  const pref=preference('stars',v=>choices.some(c=>c.value===v),'random')
   function select(mode) {
     pref.value=mode
     for(const item of choices) item.setAttribute('aria-pressed',String(item.value===mode))
-    const label=choices.find(c=>c.value===mode).textContent.trim()
-    toggle.dataset.mode=mode
-    toggle.ariaLabel='Shooting stars, '+label
-    toggle.title='Shooting stars · '+label+' (1 / 2 / 3)'
-    showMenu(false)
   }
   select(pref.value)
-  toggle.addEventListener('click',()=>{
-    showMenu(menu.hidden)
-    if(!menu.hidden) choices.find(c=>c.value===pref.value).focus({preventScroll:true})
-  })
-  choices.forEach(item=>item.addEventListener('click',()=>{
-    select(item.value)
-    toggle.focus({preventScroll:true})
-  }))
-  document.addEventListener('pointerdown',e=>{
-    if(!toggle.contains(e.target) && !menu.contains(e.target)) showMenu(false)
-  })
-  document.addEventListener('focusin',e=>{
-    if(e.target!==toggle && !menu.contains(e.target)) showMenu(false)
-  })
+  choices.forEach(item=>item.addEventListener('click',()=>select(item.value)))
   document.addEventListener('keydown',e=>{
     if(e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
-    if(e.key==='Escape' && !menu.hidden) {
-      showMenu(false)
-      toggle.focus()
-    }
-    if(['1','2','3'].includes(e.key)){
-      const fromMenu=menu.contains(document.activeElement)
-      select(choices[Number(e.key)-1].value)
-      if(fromMenu) toggle.focus({preventScroll:true})
-    }
+    if(['1','2','3'].includes(e.key)) select(choices[Number(e.key)-1].value)
   })
   // Decide once at launch. Settings never change an existing star in flight.
   return ()=>pref.value==='water' || (pref.value==='random' && Math.random()<.5)
 }
 
-export function soundLevels(button) {
-  const panel=document.querySelector('#ocean')
-  const starMenu=document.querySelector('#star-modes')
+function sliders(panel,scale) {
   const levels={}
   for(const input of panel.querySelectorAll('input')) {
-    const pref=preference(input.name,v=>Number.isFinite(+v) && +v>=0 && +v<=100,input.defaultValue)
+    const pref=preference(input.name,v=>+v>=+input.min && +v<=+input.max,input.defaultValue)
     input.value=pref.value
     function change() {
       pref.value=input.value
-      levels[input.name]=+input.value/75
+      levels[input.name]=+input.value/scale
       input.parentElement.querySelector('output').value=input.value+'%'
       input.setAttribute('aria-valuetext',input.value+' percent')
       input.style.setProperty('--level',input.value+'%')
@@ -97,34 +121,44 @@ export function soundLevels(button) {
     change()
     input.addEventListener('input',change)
   }
-  panel.addEventListener('keydown',e=>{
-    if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Home','End',' '].includes(e.key)) e.stopPropagation()
-  })
-  button.addEventListener('click',()=>{panel.hidden=false})
-  button.addEventListener('pointerenter',e=>{
-    if(e.pointerType==='mouse' && starMenu.hidden) panel.hidden=false
-  })
-  button.addEventListener('focus',()=>{ panel.hidden=false })
-  document.addEventListener('pointerdown',e=>{
-    if(!button.contains(e.target) && !panel.contains(e.target)) panel.hidden=true
-  })
-  document.addEventListener('focusin',e=>{
-    if(e.target!==button && !panel.contains(e.target)) panel.hidden=true
-  })
-  document.addEventListener('keydown',e=>{
-    if(e.key==='Escape' && !panel.hidden) {
-      button.focus()
-      panel.hidden=true
-    }
-  })
-  let dismiss
-  const wrap=button.parentElement
-  wrap.addEventListener('pointerleave',e=>{
-    if(e.pointerType!=='mouse') return
-    dismiss=setTimeout(()=>{if(!panel.querySelector(':focus-visible')) panel.hidden=true},480)
-  })
-  wrap.addEventListener('pointerenter',()=>clearTimeout(dismiss))
   return levels
+}
+
+export function soundLevels() {
+  const panel=document.querySelector('#ocean')
+  panel.hidden=!window.AudioContext
+  return sliders(panel,75)
+}
+
+export function weatherControl(guide,activate) {
+  const button=document.querySelector('#weather')
+  const choices=document.querySelectorAll('#conditions button')
+  const panel=document.querySelector('#weather-levels')
+  const note=document.querySelector('#weather-note')
+  const levels=sliders(panel,100)
+  // Start clear on each visit. Lightning is always an explicit choice.
+  let mode='clear'
+  function display(engaged) {
+    button.toggleAttribute('data-active',!engaged && mode!=='clear')
+    for(const choice of choices) choice.setAttribute('aria-pressed',String(!engaged && choice.value===mode))
+    panel.hidden=engaged || mode==='clear'
+    const visible={clouds:mode==='cloudy', rain:mode==='rain'||mode==='storm', lightning:mode==='storm'}
+    for(const input of panel.querySelectorAll('input')) {
+      input.parentElement.hidden=!visible[input.name]
+    }
+    note.textContent=engaged?'Choose weather to leave playback and explore.':
+      mode==='storm'?'Thunder and lightning continue until you change the weather.':
+      'Weather stays on while you explore. Shows use their own skies.'
+  }
+  for(const choice of choices) choice.addEventListener('click',()=>{
+    guide.cancel()
+    mode=choice.value
+    activate(mode)
+    display(false)
+  })
+  panel.addEventListener('input',()=>activate(mode))
+  display(false)
+  return {levels,display,get mode(){return mode}}
 }
 
 // Keep a wish in memory only while it is crossing the sky.

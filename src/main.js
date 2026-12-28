@@ -1,4 +1,4 @@
-import { shootingStars } from './controls.js'
+import { shootingStars, weatherControl } from './controls.js'
 import { lens } from './lens.js'
 import { trawler } from './vessel.js'
 import { soundscape } from './sound.js'
@@ -157,6 +157,7 @@ function createScene() {
   }
   let last=performance.now(), prepareUntil=0, resuming=false
   const guide=tour(camera,home,dir,{
+    playback(engaged) { weather.display(engaged) },
     pause(state) {
       paused=state
       resuming=!state
@@ -194,6 +195,10 @@ function createScene() {
     }
   })
   const view=navigation(camera,canvas,home,touch,()=>{paused=!paused},reset,dir,guide,sounds.unlock,isBoat)
+  const weather=weatherControl(guide,mode=>{
+    paused=false
+    if(mode==='rain'||mode==='storm') sounds.unlock()
+  })
   const lanterns=makeLanterns(uniforms,guide,canvas)
   sounds.setupMusic(guide)
   const shower=meteorShower(uniforms)
@@ -233,7 +238,7 @@ function createScene() {
       last=now
       if(sounds.musicReady(part) || now>=prepareUntil) prepareUntil=0
     }
-    const timed=position!==null || (guide.engaged && sounds.fullTourMusic)
+    const timed=position!==null || (guide.engaged ? sounds.fullTourMusic : weather.mode==='storm'||weather.mode==='rain')
     const dt=Math.min(timed ? 1 : .18,Math.max(0,(now-last)/1000))
     last=now
     if(!paused) {
@@ -275,8 +280,8 @@ function createScene() {
     const skyChanged=uniforms.uStorm.value>0 || uniforms.uDay.value>0 || uniforms.uShower.value>0
     dawn.update(guide.sunriseTime)
     shower.update(guide.showerTime,camera)
-    storm.update(guide.stormTime,camera)
-    sounds.syncWeather(guide.stormTime,uniforms.uRain.value)
+    const weatherClock=storm.update(guide,camera,weather,paused?0:dt)
+    sounds.syncWeather(weatherClock,uniforms.uRain.value)
     moon.visible=uniforms.uDay.value<1 && uniforms.uStorm.value<1
     moon.position.copy(camera.position).addScaledVector(uniforms.uMoon.value,9300)
     uniforms.uSignal.value=Math.exp(-Math.max(0,time-signal)*.88)*(.56+.44*Math.sin((time-signal)*8))

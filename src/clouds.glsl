@@ -18,7 +18,10 @@ float cloudMass(vec3 p) {
 }
 vec3 squall(vec3 d) {
     float t=uWeatherTime;
-    vec2 uv=d.xy/max(.05,-d.z);
+    vec2 bearing=stormBearing(d);
+    vec2 uv=bearing;
+    // Keep the cloud field fixed as each new strike chooses a bearing.
+    if(uFreeWeather) uv.x=d.x/max(.05,length(d.xz));
     float h=max(0.,uv.y);
     vec2 wind=vec2(t*.013,0.);
     vec2 p=uv*vec2(3.2,5.4)-wind;
@@ -29,13 +32,13 @@ vec3 squall(vec3 d) {
     float glow=exp(-length((uv-vec2(-.16,.13))*vec2(1.6,4.)));
     float light=uStrike.z;
     vec2 origin=vec2(uStrike.x,max(.24,uStrike.y*.69));
-    vec2 toFlash=uv-origin;
+    vec2 toFlash=bearing-origin;
     float radial=exp(-length(toFlash)*4.6);
     float distant=gauss((h-.064)/.145);
     vec3 blue=vec3(77.,114.,162.);
     vec3 flash=vec3(175.,190.,255.)*light;
     vec3 sky=vec3(13.,22.,39.)+blue*(.1+.52*glow+.27*distant);
-    sky+=flash*(.11+1.95*radial+.3*gauss((uv.x-uStrike.x)/.19));
+    sky+=flash*(.11+1.95*radial+.3*gauss(toFlash.x/.19));
     // Curtains of precipitation underneath the cell.
     vec2 veil=vec2(uv.x+h*.31-.016*t,uv.y);
     float shafts=cloudNoise(veil*vec2(7.,1.3))+.41*cloudNoise(veil*vec2(50.,2.1));
@@ -76,7 +79,7 @@ vec3 squall(vec3 d) {
     float ragged=smoothstep(.44,.66,bank+.3*(scud-.5))*under;
     sky*=1.-.46*ragged;
     sky+=flash*radial*(.12+.73*thick)*(.35+.65*transmission);
-    sky+=flash*gauss((uv.x-uStrike.x)/.048)*exp(-h*5.)*.58;
+    sky+=flash*gauss(toFlash.x/.048)*exp(-h*5.)*.58;
     vec3 fogLight=vec3(37.,54.,73.)+blue*.26*glow+flash*(.14+.71*gauss((uv.x-uStrike.x)/.26));
     sky=mix(sky,fogLight,exp(-h*27.)*.82);
     vec3 hot=max(vec3(0.),sky-150.);

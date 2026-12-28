@@ -55,6 +55,8 @@ export function tour(camera, home, moon, actions) {
   const sceneTime=id=>{const part=active();return part?.id===id?elapsed-part.from:null}
   function display() {
     bar.display(engaged,playing,start?.[0]??0,elapsed,end)
+    actions.playback(engaged)
+    document.querySelector('#scenes').toggleAttribute('data-active',solo)
     button.setAttribute('aria-pressed',String(playing && !solo))
     const label=solo||!engaged?'Play guided tour':playing?'Pause guided tour':'Resume guided tour'
     button.title=label+' (T)'
@@ -101,6 +103,11 @@ export function tour(camera, home, moon, actions) {
     actions.stopShow()
   }
   button.addEventListener('click',toggle)
+  document.querySelector('#stop').addEventListener('click',()=>{
+    cancel()
+    actions.stopShow()
+    button.focus({preventScroll:true})
+  })
   controls.forEach((control,i)=>control.addEventListener('click',()=>select(scenes[i])))
   function seek(to) {
     if(!engaged) return

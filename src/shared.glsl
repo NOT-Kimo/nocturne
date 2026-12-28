@@ -1,6 +1,7 @@
 uniform sampler2D uNoise, uSea;
 uniform vec3 uMoon, uBoat, uSun;
 uniform float uStorm,uWeatherTime,uRain;
+uniform bool uFreeWeather;
 uniform vec4 uStrike;
 uniform sampler2D uBolt;
 uniform float uShower, uDawn, uDay;
@@ -26,6 +27,11 @@ float angleLight(vec3 dir) {
     return dot(normalize(dir.xz),normalize(uMoon.xz));
 }
 // Angular coordinates keep the return stroke aligned with its reflection.
+vec2 stormBearing(vec3 d) {
+    if(!uFreeWeather) return d.xy/max(.05,-d.z);
+    float angle=atan(d.x,-d.z)-uStrike.x;
+    return vec2(uStrike.x+atan(sin(angle),cos(angle)),d.y/max(.05,length(d.xz)));
+}
 vec3 bolt(vec2 bearing, float blur) {
     vec2 uv=vec2(.5,0.)+(bearing-vec2(uStrike.x,0.))/max(.001,uStrike.y);
     if(uv.x<=0. || uv.x>=1. || uv.y<0. || uv.y>=1.) return vec3(0.);

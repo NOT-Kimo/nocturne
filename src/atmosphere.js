@@ -25,7 +25,7 @@ export function makeAtmosphere(renderer, uniforms, software) {
 
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(2,2),
     new THREE.ShaderMaterial({
-      uniforms:{uSky:{value:pass.texture},uView:uniforms.uView,uStrike:uniforms.uStrike,uBolt:uniforms.uBolt,uPixel:uniforms.uPixel},
+      uniforms:{uSky:{value:pass.texture},uView:uniforms.uView,uStrike:uniforms.uStrike,uBolt:uniforms.uBolt,uPixel:uniforms.uPixel,uFreeWeather:uniforms.uFreeWeather},
       vertexShader:`varying vec3 ray;
         void main(){
           vec3 local=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.);
@@ -39,7 +39,7 @@ export function makeAtmosphere(renderer, uniforms, software) {
           vec3 c=texture2D(uSky,gl_FragCoord.xy/uView).rgb*255.;
           if(uStrike.w>0. && ray.y>=0.){
             float filterLevel=max(0.,log2(1220.*uPixel/uStrike.y));
-            vec3 arc=bolt(ray.xy/max(.01,-ray.z),filterLevel);
+            vec3 arc=bolt(stormBearing(ray),filterLevel);
             c+=arc*vec3(435.,448.,490.)*uStrike.w;
           }
           gl_FragColor=vec4(develop(c,gl_FragCoord.xy),1.);
