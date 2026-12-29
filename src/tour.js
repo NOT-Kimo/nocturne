@@ -208,10 +208,14 @@ export function tour(camera, home, moon, actions) {
     },
     get engaged(){return engaged},
     get playing(){return playing},
+    get seeking(){return seeking},
     get elapsed(){return engaged?elapsed:null},
     get from(){return engaged?start[0]:0},
     get finale(){return finale},
     get scene(){return active()?.id},
+    get upcoming(){
+      if(engaged) return scenes.find(p=>p.from>elapsed && p.from<end && p.from<=elapsed+3)?.id
+    },
     get sceneTime(){const part=active();return part?elapsed-part.from:null},
     get showerTime(){return sceneTime('shower')},
     get stormTime(){return sceneTime('storm')},

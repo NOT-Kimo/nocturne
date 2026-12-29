@@ -43,7 +43,7 @@ export function lens(renderer, uniforms) {
       }`
   }))
   quad.frustumCulled=false
-  return function expose(scene,camera) {
+  function expose(scene,camera) {
     const pull=1.-THREE.MathUtils.smoothstep(camera.fov,2.7,14)
     if (pull<.001) {
       renderer.render(scene,camera)
@@ -61,4 +61,13 @@ export function lens(renderer, uniforms) {
     renderer.setRenderTarget(null)
     renderer.render(quad,camera)
   }
+  // Three.js caches different programs for the display and linear targets.
+  // Queue the latter while the wide shot is playing, before the first zoom.
+  function compile(scene,camera) {
+    renderer.compile(quad,camera)
+    renderer.setRenderTarget(out)
+    try { renderer.compile(scene,camera) }
+    finally { renderer.setRenderTarget(null) }
+  }
+  return {expose,compile}
 }

@@ -1,0 +1,164 @@
+/* A narrow spine keeps the horizon visible. Panels grow toward the scene. */
+:root {
+  --right:max(20px,env(safe-area-inset-right));
+  --inset:max(14px,env(safe-area-inset-top),env(safe-area-inset-bottom));
+  --ease:cubic-bezier(.22,.8,.25,1);
+}
+nav {
+  top:50%; left:auto; right:var(--right); transform:translateY(-50%);
+  display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px;
+  background:linear-gradient(150deg,#202736db,#0c101ad9);
+  box-shadow:0 10px 40px #01040c45,inset 0 1px #ffffff15;
+  z-index:3;
+}
+nav > button { position:relative; width:42px; height:42px; color:#e8edf8 }
+nav > button > svg { transition:transform .48s var(--ease); width:20px; height:20px }
+nav > button:is(:hover,:focus-visible) > svg { transform:scale(1.16) }
+nav > button[aria-expanded=true] { color:var(--gold); box-shadow:inset 0 0 0 1px #ffdaaa32 }
+nav > button[aria-expanded=true] > svg { transform:scale(1.1) }
+nav button { transition:color .22s, background .25s, scale .32s var(--ease), box-shadow .24s }
+nav button:active { scale:.91; transition-duration:.09s }
+#tour { box-shadow:0 0 22px #ffc38129,inset 0 1px 2px #fff9; background:linear-gradient(145deg,#fff0c9,#ffc58d) }
+#tour:hover { box-shadow:0 0 28px #ffca8766 }
+#settings[data-active]::before { content:""; position:absolute; width:5px; height:5px; border-radius:50%; top:5px; right:4px; background:var(--gold); box-shadow:0 0 7px var(--gold) }
+#settings[aria-expanded=true] svg { transform:rotate(90deg) }
+#weather[aria-expanded=true] svg { animation:float 4s ease-in-out infinite }
+#weather:is([data-mode=rain],[data-mode=storm],[data-mode=live])::before {
+  content:""; position:absolute; bottom:10px; width:2px; height:3px; background:currentColor;
+  border-radius:50%; box-shadow:5px -1px currentColor,-5px -2px currentColor; animation:drops 1.45s infinite;
+}
+@keyframes drops { from { opacity:0 } 38% { opacity:.9 } to { opacity:0; translate:-2px 6px } }
+@keyframes float { 50% { transform:translateY(-2px) rotate(-6deg) } }
+nav > button::after {
+  content:attr(aria-label); position:absolute; right:calc(100% + 18px); width:max-content;
+  color:var(--ink); font-size:12px; padding:7px 12px; border:1px solid var(--line);
+  background:#101622ef; box-shadow:0 5px 26px #0003; border-radius:12px;
+  opacity:0; translate:8px; pointer-events:none; transition:opacity .2s, translate .28s var(--ease);
+}
+nav:not(:has(.panel:not([hidden]))) > button:focus-visible::after { opacity:1; translate:0 }
+@media(hover:hover) {
+  nav:not(:has(.panel:not([hidden]))) > button:hover::after { opacity:1; translate:0; transition-delay:.18s }
+}
+nav, #timeline, #wish, #restore-ui, .panel, dialog {
+  transition:opacity .26s, translate .34s var(--ease), scale .34s var(--ease), visibility .3s, display .34s allow-discrete;
+}
+.panel {
+  background:radial-gradient(ellipse at 90% 0%,#50638236,transparent 62%),linear-gradient(150deg,#171d2bf7,#0a101bf7);
+  transform-origin:right center; scrollbar-color:#ffffff30 transparent;
+  box-shadow:0 15px 60px #02020a66,inset 0 1px #ffffff0c;
+}
+.panel:not([hidden]) { z-index:1 }
+.panel[hidden], dialog:not([open]) { opacity:0; scale:.96; translate:12px var(--from,0px); pointer-events:none }
+#timeline[hidden], #wish[hidden] { opacity:0; translate:0 -10px; scale:.95 }
+.panel small { display:block; margin:10px 6px 4px; color:var(--dim); font:12px/1.5 system-ui }
+.panel header button:hover svg { transform:rotate(90deg) }
+.panel header svg, #expand svg { transition:transform .38s var(--ease) }
+.views { position:relative; isolation:isolate }
+.views::before {
+  content:""; position:absolute; inset:3px auto 3px 3px; width:calc((100% - 6px)/var(--count,3));
+  border-radius:11px; z-index:-1; background:#ffffff12; box-shadow:inset 0 1px #ffffff0d, 0 3px 8px #0003;
+  transform:translateX(calc(100% * var(--tab,0))); transition:transform .4s var(--ease);
+}
+.views button[aria-pressed=true] { background:none; color:var(--gold) }
+.levels input { transition:filter .24s }
+.levels input:is(:hover,:focus-visible) { filter:drop-shadow(0 0 5px #ffdb9c80) }
+.levels label:has(input:is(:active,:focus-visible)) output { color:var(--gold) }
+#timeline.compact { transition-duration:.3s }
+#restore-ui { left:auto; right:var(--right); transform:none }
+body:not(.ui-hidden) #restore-ui { visibility:hidden; pointer-events:none; opacity:0 }
+body:is(.ui-hidden,.immersed) :is(nav,#timeline,#wish) { opacity:0!important; visibility:hidden; pointer-events:none }
+body:is(.ui-hidden,.immersed) nav { translate:16px; scale:.96 }
+body:is(.ui-hidden,.immersed) #timeline { translate:0 -12px }
+body.immersed, body.immersed * { cursor:none!important }
+#shade { position:fixed; inset:0; z-index:10; background:#000; pointer-events:none; transition:opacity .25s linear }
+dialog[open] { opacity:var(--sleep-light,1) }
+.sleeping #shade { pointer-events:auto; cursor:none }
+.sleeping dialog { cursor:none; pointer-events:none }
+@starting-style {
+  .panel:not([hidden]), dialog[open] { opacity:0; translate:14px var(--from,0px); scale:.95 }
+  #timeline:not([hidden]), #wish:not([hidden]) { opacity:0; translate:0 -10px; scale:.95 }
+}
+
+/* Mixer */
+#mixer path { transform-box:fill-box; transform-origin:center }
+#mixer[data-active] path { animation:levels .96s alternate infinite ease-in-out }
+#mixer path:nth-child(2n) { animation-delay:-.6s; animation-duration:.63s }
+#mixer path:nth-child(3n) { animation-delay:-.35s; animation-duration:.81s }
+@keyframes levels { 0% { transform:scaleY(.42) } 60% { transform:scaleY(1) } 100% { transform:scaleY(.73) } }
+#ocean label { display:grid; align-items:center; grid-template-columns:24px 1fr auto }
+#ocean label svg { width:16px; color:var(--gold) }
+#ocean input { grid-column:1/-1 }
+.mix-actions { display:flex; padding-top:10px; gap:6px; margin-top:12px; border-top:1px solid var(--line) }
+.mix-actions button, .wide, #preset-form button, #durations button {
+  display:flex; justify-content:center; gap:7px; align-items:center;
+  border-radius:12px; width:100%; height:40px; background:#ffffff0c; font-size:12px; padding:0 4px;
+}
+.mix-actions svg { width:16px }
+.mix-actions button:hover, .wide:hover, #durations button:hover { background:#ffffff19 }
+#sound[aria-pressed=true], #music[data-active], #durations [aria-pressed=true] { color:var(--gold); background:#ffcf9220 }
+
+/* Presets */
+#collection { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:4px 0 12px }
+#collection button {
+  position:relative; isolation:isolate; overflow:hidden; width:100%; height:100px; padding:10px; text-align:left;
+  justify-items:start; align-items:end; border-radius:15px; font-size:12px; line-height:1.2;
+  color:#fff; background:#101421; box-shadow:inset 0 0 0 1px #ffffff12;
+}
+#collection button[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--gold) }
+#collection button[aria-pressed=true]::after { content:"✓"; position:absolute; right:8px; top:8px; border-radius:50%; background:var(--gold); color:#151b25; text-align:center; width:18px; line-height:18px }
+#collection svg { position:absolute; inset:0; width:100%; height:100%; z-index:-2; stroke:none; transition:transform .8s var(--ease) }
+#collection button:hover svg { transform:scale(1.1) }
+#collection button::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(transparent 44%,#050812ec); pointer-events:none }
+#collection button:is(:hover,[aria-pressed=true]) g { animation:glint 2.5s ease-in-out infinite alternate }
+@keyframes glint { to { opacity:.5; transform:translate(1px,1px) } }
+#saved > div, #preset-form { display:flex; align-items:center; gap:5px; margin-bottom:6px }
+#saved button:first-child { flex:1; min-width:0; justify-content:start; border-radius:12px; text-align:left; overflow-wrap:anywhere; height:auto; min-height:42px; padding:7px 10px }
+#saved button:last-child { color:var(--dim); font-size:12px; width:auto; padding:0 10px; border-radius:12px }
+#saved button.confirm { color:#ffb398; background:#ff7f6512 }
+#preset-form input { flex:1; min-width:0; font:16px system-ui; background:#080a1355; border:1px solid var(--line); border-radius:10px; padding:9px; color:var(--ink) }
+#preset-form button { width:auto; padding:0 10px }
+#preset-form button[type=submit], #save-preset { color:var(--gold); background:#ffcf9215 }
+#save-preset:hover { background:#ffcf9226 }
+#preset-status { min-height:36px }
+#preset-status:empty { display:none }
+
+/* Immersive controls */
+.switch, #timer > div:first-child { display:flex; align-items:center; width:100%; gap:10px; padding:0 8px; border-radius:12px }
+.switch svg, #timer svg { color:var(--gold) }
+.switch::after { content:""; width:34px; height:20px; border-radius:16px; margin-left:auto; background:radial-gradient(circle,#edf2fa 6px,transparent 7px) left center / 20px 20px no-repeat #ffffff26; transition:background .3s var(--ease) }
+.switch[aria-checked=true]::after { background-position:right center; background-color:#bd8650 }
+#timer { margin-top:14px; padding-top:15px; border-top:1px solid var(--line) }
+#countdown { margin-left:auto; font-variant-numeric:tabular-nums; color:var(--gold) }
+#durations { display:flex; gap:4px; margin:12px 0 6px }
+#durations button { height:36px }
+
+@media(max-width:540px) {
+  :root { --right:max(8px,env(safe-area-inset-right)) }
+  nav { padding:4px; gap:2px }
+  .panel { right:calc(100% + 7px); width:calc(100vw - var(--right) - 68px); padding:9px }
+  #timeline { left:calc(50% - 28px); max-width:calc(100vw - 74px) }
+  #timeline button { width:27px }
+  #timeline #chapters button { width:auto }
+  #timeline #chapters:has(button:first-child:not([hidden])) button { flex-basis:30% }
+  .mix-actions { flex-wrap:wrap }
+  #collection button { height:90px; padding:8px }
+  .views button { font-size:11px }
+  .choices button { font-size:11px }
+  #living { gap:5px; padding:0 6px; font-size:12px }
+  #living [role=status] { font-size:10px }
+  .panel h2 { font-size:21px }
+}
+@media(max-height:445px) {
+  nav { flex-direction:row; top:var(--top); transform:none; padding:4px; gap:0 }
+  nav > button { width:min(42px,12vw); height:38px }
+  nav > button::after { display:none }
+  .divider { width:1px; height:20px; margin:0 3px }
+  .panel { --from:-12px!important; top:calc(100% + 7px); right:0; transform:none; transform-origin:top right; max-height:calc(100dvh - 2 * var(--inset) - 68px); width:min(330px,calc(100vw - var(--right) - 12px)) }
+  #timeline { top:auto; bottom:var(--bottom) }
+  #timeline.compact #expand svg { transform:none }
+  #timeline:not(.compact) #expand svg { transform:rotate(180deg) }
+  #wish { top:calc(var(--top) + 66px); bottom:auto }
+}
+@media(prefers-reduced-motion:reduce) {
+  *, *::before, *::after { animation:none!important; transition:none!important }
+}

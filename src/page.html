@@ -42,27 +42,22 @@
       position:absolute; left:50%; transform:translateX(-50%);
       border-radius:32px; transition:opacity .3s;
     }
-    nav { bottom:var(--bottom); display:flex; align-items:center; padding:5px 7px; gap:2px; max-width:calc(100% - 16px) }
     nav button, #timeline button { font:inherit }
     nav > button { flex-shrink:0 }
     nav > button[aria-expanded=true], .panel [aria-pressed=true], #music[data-active] { background:#ffcf9220; color:var(--gold) }
-    #tour { width:38px; height:38px; margin-right:5px; background:var(--gold); color:#201a18 }
+    #tour { width:38px; height:38px; margin:3px; background:var(--gold); color:#201a18 }
     #tour:hover { background:#ffebd1 }
     #tour svg { width:34px; height:34px; stroke-width:1.25 }
     #tour .progress { stroke:#84541f; transform:rotate(-90deg); transform-origin:center }
-    .named { display:flex; align-items:center; justify-content:center; gap:7px; width:auto; padding:0 12px; border-radius:24px }
-    .divider { height:20px; width:1px; background:var(--line); margin:0 5px }
+    .divider { height:1px; width:20px; background:var(--line); margin:4px 0 }
     #weather[data-active], #scenes[data-active] { color:var(--gold) }
     #restore-ui { bottom:var(--bottom); width:48px; height:36px; background:#111621cb; border:1px solid var(--line); opacity:0; transition:opacity .6s }
     #restore-ui:is(:focus-visible,:hover), .awake #restore-ui { opacity:.84; transition-duration:.15s }
-    .ui-hidden :is(nav,#timeline,#wish), body:not(.ui-hidden) #restore-ui { display:none }
+
     .touring:not(.awake) :is(nav,#timeline):not(:hover,:has(:focus-visible,.panel:not([hidden]))) { opacity:.14; transition-duration:1.4s }
-    @media(min-width:900px) {
-      nav { left:max(22px,env(safe-area-inset-left)); transform:none }
-    }
     .panel {
-      position:absolute; bottom:calc(100% + 10px); left:50%; transform:translateX(-50%);
-      width:min(336px,calc(100vw - 24px)); max-height:calc(100dvh - var(--top) - var(--bottom) - 72px);
+      position:absolute; top:50%; right:calc(100% + 12px); transform:translateY(-50%);
+      width:min(330px,calc(100vw - var(--right) - 80px)); max-height:calc(100dvh - 2 * var(--inset));
       overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
       background:linear-gradient(145deg,#1a202df7,#0d1018fa);
       border-radius:22px; padding:12px;
@@ -137,34 +132,14 @@
     #dismiss { position:absolute; top:13px; right:13px }
     @media(max-width:540px) {
       :root { --bottom:max(14px,env(safe-area-inset-bottom)); --top:max(12px,env(safe-area-inset-top)) }
-      nav { padding:5px 6px; gap:0 }
-      nav > button { width:41px }
-      .named { width:68px; gap:2px; padding:0 4px; flex-direction:column; font-size:10.5px; border-radius:16px }
-      .divider { margin:0 2px }
       #timeline:not(.compact) div { gap:4px }
       #timeline #chapters:has(button:first-child:not([hidden])) button { flex-basis:19% }
-    }
-    @media(max-width:370px) {
-      .named { width:56px }
-      .divider { display:none }
-      nav > button:not(.named,#tour) { width:38px }
-      #tour { margin-right:2px }
       #chapters button { font-size:11px; padding:0 2px }
     }
-    @media(prefers-reduced-motion:reduce) { nav, #timeline, button { transition:none!important } }
     #wish, #release { border-radius:28px; width:auto; font:14px system-ui,sans-serif; padding:0 19px; letter-spacing:.02em }
     #wish { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(var(--bottom) + 72px); display:flex; gap:8px; align-items:center; border:1px solid #ffdca95c; background:#160e08ba; color:#ffdfae; transition:opacity .6s }
     body:has(.panel:not([hidden])) #wish { display:none }
     #wish:hover, #wish:focus-visible { border-color:#ffe1a9; background:#312012 }
-    /* Short windows have too little sea below the horizon for the dock. */
-    @media(max-width:899px) and (max-height:670px) {
-      nav { top:var(--top); bottom:auto }
-      .panel { top:calc(100% + 10px); bottom:auto }
-      #timeline { top:auto; bottom:var(--bottom) }
-      #timeline.compact #expand svg { transform:none }
-      #timeline:not(.compact) #expand svg { transform:rotate(180deg) }
-      #wish { top:calc(var(--top) + 66px); bottom:auto }
-    }
     #wish-text { position:absolute; width:min(80vw,420px); transform:translateX(-50%); text-align:center; text-shadow:0 1px 5px black,0 0 14px #481800; pointer-events:none; color:#fff1d4; font:italic clamp(19px,2.2vw,28px)/1.35 Georgia,serif; overflow-wrap:anywhere; text-wrap:balance }
     #wish-text:not(:empty)::before { content:""; position:absolute; inset:-20px -32px; z-index:-1; background:radial-gradient(ellipse,#160a03ba,transparent 72%) }
     dialog { width:min(370px,92vw); background:linear-gradient(150deg,#261911f7,#110f10fa); color:#ffe5be; border:1px solid #ffddab44; border-radius:22px; padding:26px; box-shadow:0 15px 60px #000a }
@@ -196,6 +171,7 @@
     #music-editor #preview { height:36px }
     #music-editor #song-position { font-variant-numeric:tabular-nums; font-size:12px; opacity:.86 }
     p { text-align:center; color:#e2d4be; font:16px/1.6 system-ui; margin:44vh 6vw }
+    /* dock styles */
   </style>
 </head>
 <body>
@@ -270,7 +246,7 @@
           <path class="on" d="M15.5 13v10m5-10v10" stroke-width="2.4"/>
         </svg>
       </button>
-      <button id="scenes" aria-label="Scenes" title="Scenes" aria-controls="scenes-panel" aria-expanded="false" class="named"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3ZM6 7l4-4m3 4 4-4M3 12h18M3 7V3h18v4"/></svg>Scenes</button>
+      <button id="scenes" aria-label="Scenes" aria-controls="scenes-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3ZM6 7l4-4m3 4 4-4M3 12h18M3 7V3h18v4"/></svg></button>
       <section id="scenes-panel" class="panel" aria-label="Scenes" hidden>
         <header><h2>Scenes</h2><button aria-label="Close scenes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
         <button class="row-button" id="shower" title="Play meteor shower (S)" aria-label="Play meteor shower" aria-keyshortcuts="S" aria-pressed="false">
@@ -308,7 +284,7 @@
           Sunrise<kbd aria-hidden="true">D</kbd>
         </button>
       </section>
-      <button id="weather" aria-label="Weather" title="Weather" aria-controls="weather-panel" aria-expanded="false" class="named"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a5 5 0 1 1 .3-10A6.5 6.5 0 0 1 20 10a4.2 4.2 0 0 1-2 8Z"/></svg>Weather</button>
+      <button id="weather" aria-label="Weather" aria-controls="weather-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a5 5 0 1 1 .3-10A6.5 6.5 0 0 1 20 10a4.2 4.2 0 0 1-2 8Z"/></svg></button>
       <section id="weather-panel" class="panel" aria-label="Weather" hidden>
         <header><h2>Sky &amp; sea</h2><button aria-label="Close weather"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
         <div class="views" role="group" aria-label="Environment controls">
@@ -361,60 +337,110 @@
         </div>
         <small id="weather-note"></small>
       </section>
+      <button id="presets" aria-label="Presets" aria-controls="presets-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 17l9 5 9-5M18 1v5m-2.5-2.5h5"/></svg></button>
+      <section id="presets-panel" class="panel" aria-label="Presets" hidden>
+        <header><h2>Presets</h2><button aria-label="Close presets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+        <div id="collection"></div>
+        <div id="saved"></div>
+        <button id="save-preset" class="wide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Save current mix</button>
+        <form id="preset-form" hidden>
+          <input type="text" id="preset-name" aria-label="Preset name" autocomplete="off" placeholder="Name this mix" maxlength="32" required>
+          <button type="submit">Save</button>
+          <button type="button" id="cancel-save" aria-label="Cancel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </form>
+        <small id="preset-status" role="status">Saves the sky, weather and sound levels on this device.</small>
+      </section>
       <span class="divider" aria-hidden="true"></span>
-      <button id="sound" title="Hear the ocean and effects (M)" aria-label="Hear the ocean and effects" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 9h4l5-4v14l-5-4H3z"/><path class="on" d="M16 8.4a5.2 5.2 0 0 1 0 7.2m3-10a9.2 9.2 0 0 1 0 12.8"/>
-          <path class="off" d="m16.7 9.8 4.5 4.5m0-4.5-4.5 4.5"/>
-        </svg>
-      </button>
-      <button id="settings" aria-label="Settings" title="Settings" aria-controls="settings-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9M10 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM12 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"/></svg></button>
+      <button id="mixer" aria-label="Sound mixer" aria-controls="mixer-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4"/><path d="M7.5 6v12"/><path d="M12 3v18"/><path d="M16.5 7v10"/><path d="M21 9v6"/></svg></button>
+      <section id="mixer-panel" class="panel" aria-label="Sound mixer" hidden>
+        <header><h2>Sound mixer</h2><button aria-label="Close sound mixer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+        <div id="ocean" class="levels" role="group" aria-label="Sound levels">
+          <label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9q2.5-3 5 0t5 0 5 0 5 0M2 15q2.5-3 5 0t5 0 5 0 5 0"/></svg>Waves <output></output>
+            <input type="range" name="ocean" min="0" max="100" value="55" aria-label="Waves">
+          </label>
+          <label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13a4 4 0 0 1 1-8 6 6 0 0 1 11.6 1A3.6 3.6 0 0 1 19 13M9 12l-2 6m7-6-3 9m6-6-1 3"/></svg>Rain <output></output>
+            <input type="range" name="rainVolume" min="0" max="100" value="55" aria-label="Rain">
+          </label>
+          <label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg>Thunder <output></output>
+            <input type="range" name="thunderVolume" min="0" max="100" value="75" aria-label="Thunder">
+          </label>
+          <label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h10a3 3 0 1 0-3-3M3 12h16a2 2 0 1 0-2-2M3 16h11a3 3 0 1 1-3 3"/></svg>Wind <output></output>
+            <input type="range" name="windVolume" min="0" max="100" value="35" aria-label="Wind">
+          </label>
+          <label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l11-3v11M9 9l11-3M9 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 14a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg>Music <output></output>
+            <input type="range" name="music" min="0" max="100" value="75" aria-label="Music">
+          </label>
+        </div>
+        <small>Rain and thunder follow the weather. Music plays during shows.</small>
+        <div class="mix-actions">
+          <button id="sound" title="Hear the ocean and effects (M)" aria-label="Hear the ocean and effects" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 9h4l5-4v14l-5-4H3z"/><path class="on" d="M16 8.4a5.2 5.2 0 0 1 0 7.2m3-10a9.2 9.2 0 0 1 0 12.8"/>
+              <path class="off" d="m16.7 9.8 4.5 4.5m0-4.5-4.5 4.5"/>
+            </svg>
+            <span>Enable sound</span>
+          </button>
+          <button class="row-button" id="music" title="Custom music" aria-label="Custom music" aria-haspopup="dialog" aria-controls="music-editor">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 17V6l11-3v11M9 9l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="15" rx="3" ry="2.6"/></svg>
+            Custom music
+          </button>
+        </div>
+      </section>
+      <button id="settings" aria-label="Settings" aria-controls="settings-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9M10 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM12 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"/></svg></button>
       <section id="settings-panel" class="panel" aria-label="Settings" hidden>
         <header><h2>Settings</h2><button aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
-        <div id="ocean" class="levels" role="group" aria-label="Sound levels">
-          <label>Ocean ambience <output></output>
-            <input type="range" name="ocean" min="0" max="100" value="55" aria-label="Ocean ambience">
-          </label>
-          <label>Show music <output></output>
-            <input type="range" name="music" min="0" max="100" value="75" aria-label="Show music">
-          </label>
+        <div class="views" role="group" aria-label="Settings views">
+          <button aria-controls="focus-view" aria-pressed="true">Immersive</button>
+          <button aria-controls="display-view" aria-pressed="false">Display</button>
         </div>
-        <button class="row-button" id="music" title="Custom music" aria-label="Custom music" aria-haspopup="dialog" aria-controls="music-editor">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 17V6l11-3v11M9 9l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="15" rx="3" ry="2.6"/></svg>
-          Custom music
-        </button>
-        <div id="star-modes" role="group" aria-label="Shooting stars">
-          <span>Shooting stars</span>
-          <div class="choices">
-            <button value="random" title="Randomly hit the water or burn up (1)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3.6-1.7 5-3.5M14 9c1-2 2-3 4-3h3m-3-3 3 3-3 3"/></svg>
-              Random
-            </button>
-            <button value="water" title="Always reach the water (2)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 2 7 8m0-5v5H7M2 15q2.5-2.5 5 0t5 0 5 0 5 0M2 20q2.5-2.5 5 0t5 0 5 0 5 0"/></svg>
-              Hit water
-            </button>
-            <button value="sky" title="Always burn up in the sky (3)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2c1.1 7 2.7 8.6 9 10-6.3.9-7.9 2.3-9 10-1.4-7.7-2.9-9.1-9-10 6.1-1.4 7.6-3 9-10ZM4 2v5M1.5 4.5h5"/></svg>
-              Burn up
-            </button>
+        <div id="focus-view">
+          <button class="switch" id="auto-hide" role="switch" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-2 22 12Q12 26 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Auto-hide controls</button>
+          <button class="switch" id="drift-camera" role="switch" aria-checked="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9q2.5-3 5 0t5 0 5 0 5 0M2 15q2.5-3 5 0t5 0 5 0 5 0"/></svg>Camera drift</button>
+          <small>Close the panel to fade the controls and cursor after four seconds. Move or tap to bring them back.</small>
+          <div id="timer">
+            <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg>Sleep timer <output id="countdown" aria-live="off">Off</output></div>
+            <div id="durations" role="group" aria-label="Start sleep timer">
+              <button value="5">5 min</button><button value="15">15 min</button><button value="30">30 min</button><button value="60">1 hr</button>
+            </div>
+            <button id="cancel-sleep" class="wide" hidden>Cancel timer</button>
+            <small>The last minute fades to black and silence. Tap or press a key to wake.</small>
           </div>
         </div>
-        <button class="row-button" id="cinema" title="Cinematic black bars (C)" aria-label="Cinematic black bars" aria-pressed="false" aria-keyshortcuts="C">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8h20M2 16h20"/><path class="on" d="M4 6h16M4 18h16" stroke-width="3"/></svg>
-          Cinematic bars<kbd aria-hidden="true">C</kbd>
-        </button>
-        <button class="row-button" id="full" title="Fullscreen (F)" aria-label="Fullscreen" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter" d="M3.5 9V4h5M15.5 4h5v5M20.5 15v5h-5M8.5 20h-5v-5"/><path class="exit" d="M3.5 9h5V4M15.5 4v5h5M20.5 15h-5v5M8.5 20v-5h-5"/></svg>
-          <span>Fullscreen</span><kbd aria-hidden="true">F</kbd>
-        </button>
-        <button class="row-button" id="home" title="Reset view (Home)" aria-label="Reset view" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6.5M4 5.5V11h5.5"/></svg>
-          Reset view<kbd aria-hidden="true">R</kbd>
-        </button>
+        <div id="display-view" hidden>
+          <div id="star-modes" role="group" aria-label="Shooting stars">
+            <span>Shooting stars</span>
+            <div class="choices">
+              <button value="random" title="Randomly hit the water or burn up (1)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3.6-1.7 5-3.5M14 9c1-2 2-3 4-3h3m-3-3 3 3-3 3"/></svg>
+                Random
+              </button>
+              <button value="water" title="Always reach the water (2)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 2 7 8m0-5v5H7M2 15q2.5-2.5 5 0t5 0 5 0 5 0M2 20q2.5-2.5 5 0t5 0 5 0 5 0"/></svg>
+                Hit water
+              </button>
+              <button value="sky" title="Always burn up in the sky (3)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2c1.1 7 2.7 8.6 9 10-6.3.9-7.9 2.3-9 10-1.4-7.7-2.9-9.1-9-10 6.1-1.4 7.6-3 9-10ZM4 2v5M1.5 4.5h5"/></svg>
+                Burn up
+              </button>
+            </div>
+          </div>
+          <button class="row-button" id="cinema" title="Cinematic black bars (C)" aria-label="Cinematic black bars" aria-pressed="false" aria-keyshortcuts="C">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8h20M2 16h20"/><path class="on" d="M4 6h16M4 18h16" stroke-width="3"/></svg>
+            Cinematic bars<kbd aria-hidden="true">C</kbd>
+          </button>
+          <button class="row-button" id="full" title="Fullscreen (F)" aria-label="Fullscreen" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter" d="M3.5 9V4h5M15.5 4h5v5M20.5 15v5h-5M8.5 20h-5v-5"/><path class="exit" d="M3.5 9h5V4M15.5 4v5h5M20.5 15h-5v5M8.5 20v-5h-5"/></svg>
+            <span>Fullscreen</span><kbd aria-hidden="true">F</kbd>
+          </button>
+          <button class="row-button" id="home" title="Reset view (Home)" aria-label="Reset view" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6.5M4 5.5V11h5.5"/></svg>
+            Reset view<kbd aria-hidden="true">R</kbd>
+          </button>
+        </div>
       </section>
       <button id="hide-ui" aria-label="Hide controls" title="Hide controls (H)" aria-keyshortcuts="H"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/></svg></button>
     </nav>
+    <div id="shade" hidden></div>
     <button id="restore-ui" aria-label="Show controls" title="Show controls (H)" aria-keyshortcuts="H"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
     <p hidden>Moonlight needs WebGL 2. Please enable hardware acceleration and reload.</p>
     <noscript><p>Enable JavaScript to explore this moonlit sea.</p></noscript>

@@ -17,7 +17,17 @@ export function timeline(chapters,seek,pauseResume) {
     expand.ariaLabel=expand.title=show?'Minimize timeline':'Expand timeline'
   }
   setExpanded(false)
-  expand.addEventListener('click',()=>setExpanded(panel.classList.contains('compact')))
+  let resize
+  expand.addEventListener('click',()=>{
+    const before=panel.getBoundingClientRect()
+    resize?.cancel()
+    setExpanded(panel.classList.contains('compact'))
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const after=panel.getBoundingClientRect()
+    resize=panel.animate([before,after].map(({width,height})=>({
+      width:width+'px',height:height+'px',overflow:'hidden'
+    })),{duration:320,easing:'cubic-bezier(.22,.8,.25,1)'})
+  })
   let active, resume=false
   const links=chapters.map(([time,name])=>{
     const button=document.createElement('button')

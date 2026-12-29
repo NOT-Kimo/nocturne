@@ -1,5 +1,6 @@
 import { soundLevels } from './controls.js'
 import { musicEditor } from './music.js'
+import { clipCache } from './clips.js'
 // The ocean and interaction recordings are embedded for offline playback.
 import { strikes } from './storm.js'
 import { proximity, frontAt, stormPeriod } from './environment.js'
@@ -20,13 +21,58 @@ import shell from './audio/shell.mp3'
 import sparkle from './audio/sparkle.mp3'
 import willow from './audio/willow.mp3'
 
+// A broad, low wind bed and a narrower gust share a stereo noise source.
+// Wind speed opens the filters. The mixer only changes their output level.
+function breeze(ctx,output) {
+  const buffer=ctx.createBuffer(2,ctx.sampleRate*6,ctx.sampleRate)
+  for(let channel=0;channel<2;channel++) {
+    const data=buffer.getChannelData(channel)
+    for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1
+  }
+  const source=ctx.createBufferSource()
+  source.buffer=buffer
+  source.loop=true
+  const level=ctx.createGain()
+  level.gain.value=0
+  level.connect(output)
+  const filters=[.65,2.3].map(q=>{
+    const filter=ctx.createBiquadFilter()
+    filter.type='bandpass'
+    filter.Q.value=q
+    source.connect(filter).connect(level)
+    return filter
+  })
+  source.start()
+  return (wind,rain,volume)=>{
+    const t=ctx.currentTime
+    const air=Math.min(2.4,wind*(1+.52*rain))
+    const gust=.74+.17*Math.sin(.59*t)+.09*Math.sin(1.67*t)
+    filters[0].frequency.setTargetAtTime(125+air*68,t,.35)
+    filters[1].frequency.setTargetAtTime(225+air*gust*245,t,.54)
+    level.gain.setTargetAtTime(.27*volume*gust*air,t,.3)
+  }
+}
+
 export function soundscape() {
   const clips={tide,rain,thunder,eclipse,horn,drop,meteor,splash,shower,sunrise,fireworks:ember,lanterns:wishes,launch,shell,sparkle,willow}
   const btn=document.querySelector('#sound')
   const levels=soundLevels()
-  let ctx, master, sea, buffers, tideTimer, nextWave=0, muted=false, paused=false
+  let ctx, master, sea, tideTimer, nextWave=0, muted=false, paused=false
+  let wind, sleepGain, fadePreview, sleepLevel=1
+  const mixer=document.querySelector('#mixer')
   const voices=new Set()
-  const scores={}
+  const cache=clipCache(async name=>{
+    const encoded=clips[name]
+    let bytes
+    if(Uint8Array.fromBase64) bytes=Uint8Array.fromBase64(encoded)
+    else {
+      const binary=atob(encoded)
+      bytes=new Uint8Array(binary.length)
+      for(let i=0;i<bytes.length;i++) bytes[i]=binary.charCodeAt(i)
+    }
+    return ctx.decodeAudioData(bytes.buffer)
+  })
+  let generation=0
   const weather=new Map()
   let track, custom, appliedAt=0
 
@@ -34,6 +80,8 @@ export function soundscape() {
     const enabled=!!ctx && !muted
     btn.setAttribute('aria-pressed',String(enabled))
     btn.title=btn.ariaLabel=enabled?'Mute all sound (M)':'Enable sound (M)'
+    btn.querySelector('span').textContent=enabled?'Mute all':'Enable sound'
+    mixer.toggleAttribute('data-active',enabled && !paused)
     if (!ctx) return
     if(paused || document.hidden) {
       stopMusic()
@@ -74,13 +122,11 @@ export function soundscape() {
       const limit=ctx.createDynamicsCompressor()
       limit.threshold.value=-9
       limit.ratio.value=5
-      master.connect(limit).connect(ctx.destination)
-      buffers=Object.fromEntries(Object.entries(clips).map(([name,encoded])=>{
-        const bytes=Uint8Array.fromBase64?.(encoded) ?? Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
-        return [name,ctx.decodeAudioData(bytes.buffer).catch(()=>null)]
-      }))
-      for(const name of ['rain','thunder','shower','sunrise','fireworks','lanterns']) buffers[name].then(buffer=>{scores[name]=buffer})
-      buffers.tide.then(buffer=>{if(buffer) schedule(buffer)})
+      sleepGain=ctx.createGain()
+      sleepGain.gain.value=sleepLevel
+      master.connect(limit).connect(sleepGain).connect(ctx.destination)
+      wind=breeze(ctx,master)
+      cache.load('tide').ready.then(buffer=>{if(buffer) schedule(buffer)})
     }
     state()
   }
@@ -90,17 +136,19 @@ export function soundscape() {
     state()
   }
   btn.addEventListener('click',toggle)
+  document.querySelector('#ocean').addEventListener('input',()=>{if(!ctx) unlock()})
   document.addEventListener('keydown',e=>{
     if(e.key.toLowerCase()==='m' && !e.repeat && !e.metaKey && !e.ctrlKey) toggle()
   })
   document.addEventListener('visibilitychange',state)
-  btn.hidden=!window.AudioContext
+  mixer.hidden=!window.AudioContext
   state()
 
   async function play(name,pan=0,gain=1,rate=1) {
     if(!ctx || muted || paused || document.hidden || voices.size>=24) return
-    const buffer=await buffers[name]
-    if(!buffer || muted || paused || document.hidden) return
+    const request=generation
+    const buffer=await cache.load(name).ready
+    if(!buffer || request!==generation || muted || paused || document.hidden || voices.size>=24) return
     const source=ctx.createBufferSource(), level=ctx.createGain(), stereo=ctx.createStereoPanner()
     source.buffer=buffer
     source.playbackRate.value=rate
@@ -142,15 +190,16 @@ export function soundscape() {
   function stopWeather(keepRain=false) {
     for(const [id,{source,level}] of weather) {
       if(keepRain && id==='rain') continue
-      level.gain.setTargetAtTime(0,ctx.currentTime,.035)
-      source.stop(ctx.currentTime+.19)
+      level.gain.setTargetAtTime(0,ctx.currentTime,keepRain ? .24 : .06)
+      source.stop(ctx.currentTime+(keepRain?1.3:.34))
       weather.delete(id)
     }
   }
 
   // The chapter clock also positions thunder tails when seeking or resuming.
   // Each bolt has an acoustic delay, a bearing and a distance-dependent rolloff.
-  function syncWeather(clock,intensity) {
+  function syncWeather(clock,intensity,speed) {
+    if(ctx && !paused && !document.hidden) wind(speed,intensity,levels.windVolume)
     if(!ctx || paused || document.hidden || !clock) {
       if(weather.size) stopWeather()
       return
@@ -181,10 +230,12 @@ export function soundscape() {
         weather.set(id,voice)
         source.onended=()=>{if(weather.get(id)===voice)weather.delete(id)}
       }
-      voice.level.gain.setTargetAtTime(gain,now,loop ? .14 : .028)
+      voice.level.gain.setTargetAtTime(gain,now,loop ? .22 : .065)
     }
-    if(intensity>0 || weather.has('rain')) layer('rain',scores.rain,time,1,intensity*levels.ocean*1.35,.03,16300)
+    const rain=cache.load('rain').buffer
+    if(intensity>0 || weather.has('rain')) layer('rain',rain,time,1,intensity*levels.rainVolume*1.35,.03,16300)
     if(flashes===null) return stopWeather(true)
+    const thunder=cache.load('thunder').buffer
     strikes.forEach(([at,x,height,power],i)=>{
       const since=flashes-at
       if(since<0) return
@@ -195,18 +246,19 @@ export function soundscape() {
       const rate=.72+.21*Math.sin(i*1.75)+.09*power
       const strength=(height ? .76 : .36)*power*(free?1:Math.min(1,(60-time)/2))
       const gain=live?(.25+.75*near)*Math.min(1,frontAt(when).cover*4):1
-      if(gain>0) layer(i,scores.thunder,age-delay,rate,strength*gain,x*2.1,height?470+near*(430+power**4*5100):360)
+      if(gain>0) layer(i,thunder,age-delay,rate,strength*gain*levels.thunderVolume,x*2.1,height?470+near*(430+power**4*5100):360)
     })
   }
 
   function clearPlayback() {
+    generation++
     stopWeather()
     stopMusic()
     for(const source of voices) source.stop()
     voices.clear()
   }
   function setupMusic(guide) {
-    musicEditor(guide,song=>{
+    fadePreview=musicEditor(guide,song=>{
       stopMusic()
       custom=song
       appliedAt=guide.elapsed??0
@@ -227,15 +279,33 @@ export function soundscape() {
     return guide.elapsed-Math.max(guide.from,first,appliedAt)
   }
 
+  function original(name) {
+    if(!name || name==='storm' || custom?.scope==='tour' || custom?.scope===name) return
+    if(custom?.scope==='finale' && (name==='fireworks'||name==='lanterns')) return
+    return name
+  }
+  // Keep just the current score and a short lookahead across chapter cuts.
+  // Starting a show directly also requests its score during the startup wait.
+  function musicReady(guide) {
+    if(!ctx || muted || !levels.music) return true
+    const name=original(guide.scene)
+    const ready=!name || cache.load(name).buffer
+    return ctx.currentTime>0 && !!ready
+  }
   // Follow the camera's clock. Seeking on resume also covers a late decode,
   // returning from a background tab, or enabling sound partway through.
   function syncShow(guide) {
+    // Scrubbing pauses playback. Only decode the destination on release.
+    if(!ctx || paused || document.hidden) return
     const songTime=customTime(guide)
     const song=songTime===null ? null : custom
     const seconds=songTime ?? guide.sceneTime
-    const score=song?.buffer ?? scores[guide.scene]
+    const current=original(guide.scene), next=original(guide.upcoming)
+    cache.keepScores(current,next)
+    if(!muted && next) cache.load(next)
+    const score=song?.buffer ?? (current && !muted && cache.load(current).buffer)
     const start=song?.offset??0
-    if(!ctx || !score || seconds===null || (!song?.loop && start+seconds>=score.duration) || paused || document.hidden) {
+    if(!score || seconds===null || (!song?.loop && start+seconds>=score.duration)) {
       stopMusic()
       return
     }
@@ -267,8 +337,13 @@ export function soundscape() {
     }
   }
   return {unlock,play,firework,syncWeather,syncShow,update,clearPlayback,setupMusic,
+    fade(level) {
+      sleepLevel=level
+      fadePreview?.(level)
+      if(sleepGain) sleepGain.gain.setTargetAtTime(level,ctx.currentTime,.12)
+    },
     get fullTourMusic(){return custom?.scope==='tour'},
     restart() { appliedAt=0; clearPlayback() },
-    musicReady(name){return !ctx || muted || !levels.music || (ctx.currentTime>0 && (!!custom || !!scores[name]))}
+    musicReady
   }
 }

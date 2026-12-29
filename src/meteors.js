@@ -176,6 +176,9 @@ export function makeMeteors(common) {
     group.add(item)
     return { data, item, hit:null, start:0 }
   }
+  // Keep a reusable first slot available for shader compilation.
+  slots.push(create())
+  slots[0].item.visible=false
   group.summon = (camera,ray,now,onHit,aim,force)=>{
     // Recycle completed streaks first. A quick succession of taps must
     // never cancel the landing of a star already in flight.

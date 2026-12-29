@@ -1,5 +1,5 @@
 // Scene preferences survive a reload where the browser allows local storage.
-function preference(name, valid, fallback) {
+export function preference(name, valid, fallback) {
   const key='nocturne.'+name
   let value=fallback
   try {
@@ -36,6 +36,27 @@ export function dock(wake) {
   const hide=document.querySelector('#hide-ui')
   const restore=document.querySelector('#restore-ui')
   let open
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  for(const views of nav.querySelectorAll('.views')) {
+    const tabs=Array.from(views.children)
+    views.style.setProperty('--count',tabs.length)
+    tabs.forEach((tab,i)=>tab.addEventListener('click',()=>{
+      views.style.setProperty('--tab',i)
+      for(const button of tabs) {
+        button.setAttribute('aria-pressed',String(button===tab))
+        const page=document.getElementById(button.getAttribute('aria-controls'))
+        page.hidden=button!==tab
+        if(!page.hidden && !reduced.matches) page.animate([
+          {opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}
+        ],{duration:300,easing:'ease-out'})
+      }
+    }))
+  }
+  // Measure before the click changes a tab or reveals extra controls.
+  let previousHeight
+  nav.addEventListener('click',e=>{
+    previousHeight=open?.contains(e.target)?open.offsetHeight:0
+  },true)
   function close(focus=false) {
     if(!open) return
     const trigger=open.previousElementSibling
@@ -54,12 +75,20 @@ export function dock(wake) {
       trigger.setAttribute('aria-expanded','true')
       panel.hidden=false
       panel.scrollTop=0
+      const offset=trigger.offsetTop+trigger.offsetHeight/2-nav.offsetHeight/2
+      panel.style.setProperty('--from',offset+'px')
     })
     panel.querySelector('header button').addEventListener('click',()=>close(true))
   }
   nav.addEventListener('click',e=>{
     if(e.target.closest('#scenes-panel .row-button,#home')) close(true)
-    if(e.target.closest('#tour,#sound')) close()
+    if(e.target.closest('#tour')) close()
+    if(open && previousHeight && !reduced.matches) {
+      const height=open.offsetHeight
+      if(height!==previousHeight) open.animate([
+        {height:previousHeight+'px',overflow:'hidden'},{height:height+'px',overflow:'hidden'}
+      ],{duration:280,easing:'cubic-bezier(.22,.8,.25,1)'})
+    }
     wake()
   })
   document.addEventListener('pointerdown',e=>{
@@ -132,6 +161,7 @@ export function soundLevels() {
 
 export function weatherControl(guide,activate) {
   const button=document.querySelector('#weather')
+  const root=document.querySelector('#weather-panel')
   const choices=document.querySelectorAll('#conditions button, #living')
   const panel=document.querySelector('#weather-levels')
   const note=document.querySelector('#weather-note')
@@ -140,12 +170,13 @@ export function weatherControl(guide,activate) {
   const cycle=document.querySelector('#cycle input')
   const air=document.querySelector('#air-view .levels')
   const status=document.querySelector('#living [role=status]')
-  const levels=sliders(document.querySelector('#weather-panel'),100)
+  const levels=sliders(root,100)
   // Start clear on each visit. Lightning is always an explicit choice.
   let mode='clear', time='midnight', view='weather-view'
   function display(engaged) {
     const storm=mode==='storm'||mode==='live'
     button.toggleAttribute('data-active',!engaged && (mode!=='clear'||time!=='midnight'||cycle.checked))
+    button.dataset.mode=engaged?'clear':mode
     for(const choice of choices) choice.setAttribute('aria-pressed',String(!engaged && choice.value===mode))
     for(const sky of skies) sky.setAttribute('aria-pressed',String(!engaged && sky.value===time))
     panel.hidden=engaged || mode==='clear'
@@ -166,6 +197,7 @@ export function weatherControl(guide,activate) {
     guide.cancel()
     activate(mode)
     display(false)
+    root.dispatchEvent(new Event('environmentchange'))
   }
   function selectTime(value) {
     time=value
@@ -173,10 +205,6 @@ export function weatherControl(guide,activate) {
   }
   for(const item of views) item.addEventListener('click',()=>{
     view=item.getAttribute('aria-controls')
-    for(const tab of views) {
-      tab.setAttribute('aria-pressed',String(tab===item))
-      document.getElementById(tab.getAttribute('aria-controls')).hidden=tab!==item
-    }
     display(guide.engaged)
   })
   for(const choice of choices) choice.addEventListener('click',()=>{
@@ -198,7 +226,13 @@ export function weatherControl(guide,activate) {
     apply()
   })
   display(false)
-  return {levels,display,report,selectTime,get mode(){return mode},get time(){return time},get cycle(){return cycle.checked}}
+  function restore(item) {
+    mode=item.mode
+    time=item.time
+    cycle.checked=item.cycle
+    apply()
+  }
+  return {levels,display,report,selectTime,restore,get mode(){return mode},get time(){return time},get cycle(){return cycle.checked}}
 }
 
 // Keep a wish in memory only while it is crossing the sky.

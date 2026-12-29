@@ -42,7 +42,7 @@ export function windWaves(renderer,uniforms) {
   if(!renderer.extensions.has('EXT_color_buffer_float')) {
     uniforms.uChop={value:uniforms.uSea.value}
     uniforms.uSpectral={value:false}
-    return ()=>{}
+    return {draw(){},compile(){}}
   }
   const scratch=()=>new THREE.WebGLRenderTarget(size,size,{
     type:THREE.HalfFloatType,depthBuffer:false,
@@ -95,7 +95,7 @@ export function windWaves(renderer,uniforms) {
       gl_FragColor=lo+cos(phase)*hi+sin(phase)*hi.yxwz*vec4(-1.,1.,-1.,1.);
     }`)
   let last
-  return camera=>{
+  function draw(camera) {
     if(last===uniforms.uWindTime.value) return
     last=uniforms.uWindTime.value
     const previous=renderer.getRenderTarget()
@@ -114,4 +114,10 @@ export function windWaves(renderer,uniforms) {
     }
     renderer.setRenderTarget(previous)
   }
+  function compile(camera) {
+    renderer.setRenderTarget(a)
+    try { return Promise.all([renderer.compileAsync(evolve,camera),renderer.compileAsync(fft,camera)]) }
+    finally { renderer.setRenderTarget(null) }
+  }
+  return {draw,compile}
 }

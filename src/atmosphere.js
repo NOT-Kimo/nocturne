@@ -63,5 +63,10 @@ export function makeAtmosphere(renderer, uniforms, software) {
     renderer.render(layer,camera)
     renderer.setRenderTarget(null)
   }
-  return {screen,draw}
+  function compile(camera) {
+    renderer.setRenderTarget(pass)
+    try { return renderer.compileAsync(layer,camera) }
+    finally { renderer.setRenderTarget(null) }
+  }
+  return {screen,draw,compile}
 }

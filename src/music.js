@@ -11,6 +11,7 @@ export function musicEditor(guide,apply) {
   const play=byId('preview'), scope=byId('music-scope'), loop=byId('repeat-song')
   const save=byId('apply-song'), restore=byId('restore-score')
   let current=null, draft, resume, generation=0, preview, timer, context
+  let previewGain, sleepLevel=1
   button.hidden=!window.AudioContext
   function readStart() {
     const parts=start.value.trim().match(/^(?:(\d+):([0-5]?\d)|(\d+))$/)
@@ -49,9 +50,9 @@ export function musicEditor(guide,apply) {
     context.resume().catch(()=>{})
     preview=context.createBufferSource()
     preview.buffer=draft.buffer
-    const gain=context.createGain()
-    gain.gain.value=.65
-    preview.connect(gain).connect(context.destination)
+    previewGain=context.createGain()
+    previewGain.gain.value=.65*sleepLevel
+    preview.connect(previewGain).connect(context.destination)
     const offset=readStart(), now=context.currentTime
     preview.onended=stopPreview
     preview.start(now,offset)
@@ -131,5 +132,10 @@ export function musicEditor(guide,apply) {
     if(resume && guide.engaged && !guide.playing) guide.pauseResume()
   })
   document.addEventListener('visibilitychange',()=>{if(document.hidden) stopPreview()})
+  return level=>{
+    sleepLevel=level
+    if(!level) stopPreview()
+    else if(preview) previewGain.gain.setTargetAtTime(.65*level,context.currentTime,.12)
+  }
 }
 

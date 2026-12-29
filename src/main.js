@@ -1,5 +1,7 @@
 import { shootingStars, weatherControl } from './controls.js'
 import { environment, seaMist } from './environment.js'
+import { immersive } from './immersive.js'
+import { presets } from './presets.js'
 import { lens } from './lens.js'
 import { trawler } from './vessel.js'
 import { soundscape } from './sound.js'
@@ -63,7 +65,7 @@ function createScene() {
     uOpen:{value:1}, uEclipse:{value:0}, uShadow:{value:-3.},
     uNoise:{value:makeNoise()}, uSea:{value:makeSea()}, uRipples:{value:events}
   }
-  const expose=lens(renderer,uniforms)
+  const optics=lens(renderer,uniforms)
   const moon = new THREE.Mesh(new THREE.SphereGeometry(9300*radius,96,64),new THREE.ShaderMaterial({
     uniforms, vertexShader:`varying vec3 vNormal;
       void main(){
@@ -76,11 +78,12 @@ function createScene() {
   uniforms.uSwells={value:swells.values}
   const updateEnvironment=environment(uniforms)
   const updateMist=seaMist(uniforms)
-  const drawWind=windWaves(renderer,uniforms)
+  const wind=windWaves(renderer,uniforms)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const storm=thunderstorm(uniforms,motion)
   const sky = makeAtmosphere(renderer,uniforms,software)
-  const ocean = new THREE.Mesh(oceanGrid(), new THREE.ShaderMaterial({
+  const grid=oceanGrid()
+  const ocean = new THREE.Mesh(grid.geometry, new THREE.ShaderMaterial({
     defines:{SWELL_COUNT:swells.values.length},
     uniforms,vertexShader:shared+waterVertex,fragmentShader:shared+waterCode
   }))
@@ -91,12 +94,14 @@ function createScene() {
     sounds.firework(pan(target.clone().sub(camera.position).normalize()),kind,size)
   })
   const reachesWater=shootingStars()
-  scene.add(sky.screen,moon,ocean,boat,meteors,fireworks,makeStars(uniforms,initialRay),makeGhost(uniforms))
+  const base=new THREE.Group()
+  base.add(sky.screen,moon,ocean,boat,makeStars(uniforms,initialRay),makeGhost(uniforms))
 
   let time=0, intro=motion.matches ? 5:0, paused=false, oceanTime=0
   let eclipse=Infinity, eclipseSpeed=1, nextEvent=0
   const smooth = THREE.MathUtils.smoothstep
   const sounds=soundscape()
+  const focus=immersive(sounds)
   let signal=-100, lastStroke=-1
   function pan(ray) {
     const local=ray.clone().applyQuaternion(camera.quaternion.clone().invert())
@@ -170,8 +175,6 @@ function createScene() {
       reset()
       sounds.restart()
       sounds.unlock()
-      last=performance.now()
-      prepareUntil=last+600
     },
     stopShow:fireworks.reset,
     seek(at,showTime) {
@@ -203,10 +206,13 @@ function createScene() {
     if(mode==='rain'||mode==='storm'||mode==='live') sounds.unlock()
   })
   const lanterns=makeLanterns(uniforms,guide,canvas)
+  presets(weather,sounds.unlock)
   sounds.setupMusic(guide)
   const shower=meteorShower(uniforms)
   const dawn=daybreak(uniforms,dir,canvas)
-  scene.add(lanterns,shower,dawn,storm)
+  const effects=new THREE.Group()
+  effects.add(meteors,fireworks,lanterns,shower,dawn,storm)
+  scene.add(base,effects)
   let forceFrame=true, moving=false, settled=0
   function resize() {
     const w=canvas.clientWidth, h=canvas.clientHeight
@@ -220,6 +226,8 @@ function createScene() {
     camera.updateProjectionMatrix()
   }
   resize()
+  // Pointer picking can run while the first set of shaders is linking.
+  view.update(0,false,false)
   new ResizeObserver(resize).observe(canvas)
   canvas.addEventListener('webglcontextrestored',()=>{ forceFrame=true })
   document.addEventListener('visibilitychange',()=>{ last=performance.now() })
@@ -228,18 +236,22 @@ function createScene() {
     // Frame timestamps can predate a file decode or a dialog closing. Start
     // from the actual playback instant, the same one used by Web Audio.
     const now=performance.now()
-    if(resuming) {
+    if(focus.sleeping) {
+      last=now
+      return
+    }
+    const position=guide.sceneTime
+    if(resuming || guide.seeking) {
       last=now
       resuming=false
+      // Show the requested frame immediately. During a cold start or seek,
+      // hold the clock briefly so the score starts at the requested sample.
+      const scored=(position!==null && guide.scene!=='storm') || sounds.fullTourMusic
+      prepareUntil=guide.playing && scored ? now+600 : 0
     }
-    // Give the first piano note time to decode on a cold start. A failed
-    // audio device or slow decoder must never block the show.
-    const part=guide.scene
-    const position=guide.sceneTime
-    const preparing=(position===0 && part!=='storm') || (guide.elapsed===0 && sounds.fullTourMusic)
-    if(preparing && prepareUntil) {
+    if(prepareUntil) {
       last=now
-      if(sounds.musicReady(part) || now>=prepareUntil) prepareUntil=0
+      if(!guide.playing || sounds.musicReady(guide) || now>=prepareUntil) prepareUntil=0
     }
     const timed=position!==null || (guide.engaged ? sounds.fullTourMusic : weather.mode!=='clear')
     const elapsed=Math.min(1,Math.max(0,(now-last)/1000))
@@ -258,7 +270,7 @@ function createScene() {
     const t=oceanTime
     boat.position.set(98+Math.sin(t*.006)*16,.09*Math.cos(t*1.11)+.048*Math.sin(.79*t),-856)
     boat.rotation.set(.034*Math.sin(t*1.42)+.024*Math.sin(t*.52),-.19+.06*Math.sin(.21*t),.019*Math.cos(t*1.46)+.012*Math.sin(t*.86))
-    const changed=view.update(dt)
+    const changed=view.update(dt,focus.drift,paused)
     if(software) {
       settled=changed ? 0 : settled+dt
       if(changed && !moving || moving && settled>.32) {
@@ -267,7 +279,7 @@ function createScene() {
       }
     }
     sounds.update(Math.sin(camera.rotation.x),uniforms.uEclipse.value,paused)
-    if(!preparing || !prepareUntil) sounds.syncShow(guide)
+    if(!prepareUntil) sounds.syncShow(guide)
     if(paused && !changed && !forceFrame) return
     uniforms.uTime.value=t
     uniforms.uClock.value=time
@@ -289,7 +301,7 @@ function createScene() {
     updateMist()
     const amplitude=uniforms.uWaves.value*(1+.56*uniforms.uRain.value)
     swells.update(t,Math.min(2.35,amplitude))
-    sounds.syncWeather(weatherClock,uniforms.uRain.value)
+    sounds.syncWeather(weatherClock,uniforms.uRain.value,uniforms.uWind.value)
     moon.visible=uniforms.uDay.value<1 && uniforms.uStorm.value<1
     moon.position.copy(camera.position).addScaledVector(uniforms.uMoon.value,9300)
     uniforms.uSignal.value=Math.exp(-Math.max(0,time-signal)*.88)*(.56+.44*Math.sin((time-signal)*8))
@@ -298,12 +310,32 @@ function createScene() {
     meteors.update(time)
     fireworks.update(time)
     lanterns.update(guide.lanternTime,camera)
-    drawWind(camera)
+    grid.update(camera,swells.values,events,flow)
+    ocean.visible=grid.geometry.drawRange.count>0
+    if(ocean.visible) wind.draw(camera)
     prepare(camera)
     sky.draw(camera, forceFrame || skyChanged || uniforms.uStorm.value>0 || changed || open<1 || eclipse<13)
-    expose(scene,camera)
+    optics.expose(scene,camera)
     forceFrame=false
   }
-  requestAnimationFrame(render)
+  // Queue the independent opening passes together. Leave controls responsive
+  // while the driver links the programs, and start the clock at first paint.
+  async function start() {
+    const parallel=renderer.extensions.has('KHR_parallel_shader_compile')
+    if(parallel) {
+      try {
+        await Promise.all([renderer.compileAsync(base,camera),sky.compile(camera),wind.compile(camera)])
+      } catch(error) { console.warn('Shader warmup skipped',error) }
+    }
+    requestAnimationFrame(()=>{
+      last=performance.now()
+      render()
+      if(parallel) {
+        optics.compile(base,camera)
+        renderer.compile(effects,camera,scene)
+      }
+    })
+  }
+  start()
 }
 

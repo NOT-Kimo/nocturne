@@ -198,7 +198,8 @@ export function navigation(camera, canvas, home, touch, toggle, reset, moon, gui
     wake()
   })
 
-  function update(dt) {
+  let phase=0, sway=0
+  function update(dt,drifting,paused) {
     const a = reduced.matches ? 1 : 1-Math.exp(-dt*(goingHome?5:pointers.size?22:11))
     let changed=guide.update(dt,current)
     if(guide.engaged || changed) {
@@ -216,7 +217,24 @@ export function navigation(camera, canvas, home, touch, toggle, reset, moon, gui
       changed=true
       current[key]=Math.abs(diff)<.000002 ? to[key] : current[key]+a*diff
     }
-    const {pitch,yaw,fov} = current
+    let {pitch,yaw,fov} = current
+    // Drift around the user's framing without accumulating input or moving
+    // the tour camera. Scale angular travel down with telephoto zoom.
+    if(guide.engaged || reduced.matches) sway=phase=0
+    else if(!paused) {
+      const target=drifting && !pointers.size && !goingHome ? 1 : 0
+      sway+=(target-sway)*(1-Math.exp(-dt*.9))
+      if(sway<.001 && !target) sway=phase=0
+      if(sway) {
+        phase+=dt*.093
+        changed=true
+      }
+    }
+    if(sway) {
+      const amount=sway*Math.tan(degToRad(fov)/2)
+      yaw+=amount*.29*Math.min(1,camera.aspect)*Math.sin(phase)
+      pitch+=amount*(.065*Math.cos(1.8*phase)-.065)
+    }
     camera.rotation.set(pitch,yaw,0,'YXZ')
     // Small orbital parallax, with an inward dolly as the field narrows.
     const dolly = 13*(1-fov/home.fov)
@@ -225,7 +243,8 @@ export function navigation(camera, canvas, home, touch, toggle, reset, moon, gui
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     guide.trigger()
-    const atHome = !guide.engaged && Math.abs(pitch-home.pitch)<.001 && Math.abs(yaw)<.001 && Math.abs(fov-home.fov)<.05
+    const atHome = !guide.engaged && Math.abs(current.pitch-home.pitch)<.001 && Math.abs(current.yaw)<.001 && Math.abs(fov-home.fov)<.05
+    if(atHome) goingHome=false
     if (returnButton.hidden!==atHome) returnButton.hidden=atHome
     return changed
   }

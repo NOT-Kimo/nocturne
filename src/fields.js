@@ -66,21 +66,90 @@ export function makeSea() {
 export function oceanGrid() {
   // Logarithmic spacing reserves the highest tessellation for nearby crests.
   const sectors = 512, rings = 224
-  const coords = [], faces = []
+  const coords = new Float32Array((rings+1)*sectors*3)
+  const faces = new Uint32Array(rings*sectors*6)
+  let offset=0
   for (let i=0; i<=rings; i++) {
     const radius = Math.expm1(i/rings * Math.log(2201)) * 3
     for (let j=0; j<sectors; ++j) {
       const phi = j / sectors * Math.PI * 2
-      coords.push(Math.sin(phi)*radius, 0, Math.cos(phi)*radius)
-      if (i===0) continue
       const a=i*sectors+j, b=i*sectors+(j+1)%sectors
-      faces.push(a-sectors,a,b, a-sectors,b,b-sectors)
+      coords[3*a]=Math.sin(phi)*radius
+      coords[3*a+2]=Math.cos(phi)*radius
+      if (i===0) continue
+      faces[offset++]=a-sectors
+      faces[offset++]=a
+      faces[offset++]=b
+      faces[offset++]=a-sectors
+      faces[offset++]=b
+      faces[offset++]=b-sectors
     }
   }
   const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(coords,3))
-  geometry.setIndex(faces)
-  return geometry
+  geometry.setAttribute('position',new THREE.BufferAttribute(coords,3))
+  const index=new THREE.BufferAttribute(new Uint32Array(faces.length),1)
+  geometry.setIndex(index.setUsage(THREE.DynamicDrawUsage))
+
+  // Test blocks in the grid's local coordinates. The vertex shader moves the
+  // grid with the camera horizontally, but the sea stays at world height zero.
+  const block=16, columns=sectors/block
+  const boxes=[], point=new THREE.Vector3()
+  for(let i=0;i<rings;i+=block) for(let j=0;j<sectors;j+=block) {
+    const box=new THREE.Box3()
+    // Each radial line is straight. Include both endpoints and the seam.
+    for(let x=j;x<=j+block;x++) {
+      const start=3*(i*sectors+x%sectors)
+      box.expandByPoint(point.fromArray(coords,start))
+      box.expandByPoint(point.fromArray(coords,start+3*block*sectors))
+    }
+    boxes.push(box)
+  }
+  const frustum=new THREE.Frustum(), projection=new THREE.Matrix4()
+  const bounds=new THREE.Box3(), margin=new THREE.Vector3()
+  const visible=new Uint8Array(boxes.length)
+  function update(camera,swells,ripples,flow) {
+    projection.makeTranslation(camera.position.x,0,camera.position.z)
+      .premultiply(camera.matrixWorldInverse).premultiply(camera.projectionMatrix)
+    frustum.setFromProjectionMatrix(projection)
+    // Bound water.vert.glsl before clipping. The taper only decreases swell
+    // amplitude. A ripple can add both a dent and a crest, even at full power.
+    let swell=.05 // allowance for float rounding at the outermost ring
+    for(const wave of swells) swell+=Math.abs(wave.z)
+    margin.setScalar(swell)
+    for(let i=0;i<ripples.length;i++) {
+      margin.y+=1.3*Math.abs(flow[i].z)*Math.min(.32,.13*ripples[i].w)
+    }
+    let changed=geometry.drawRange.count===Infinity
+    for(let i=0;i<boxes.length;i++) {
+      const next=Number(frustum.intersectsBox(bounds.copy(boxes[i]).expandByVector(margin)))
+      if(visible[i]!==next) changed=true
+      visible[i]=next
+    }
+    if(!changed) return
+
+    // Retain the original triangle order and submit one draw. Only upload a
+    // new index range when a block crosses the expanded frustum.
+    let count=0
+    for(let row=0;row<rings;row++) {
+      const base=Math.floor(row/block)*columns
+      for(let col=0;col<columns;) {
+        if(!visible[base+col]) { col++; continue }
+        const first=col
+        while(col<columns && visible[base+col]) col++
+        const start=(row*sectors+first*block)*6
+        const length=(col-first)*block*6
+        index.array.set(faces.subarray(start,start+length),count)
+        count+=length
+      }
+    }
+    geometry.setDrawRange(0,count)
+    index.clearUpdateRanges()
+    if(count) {
+      index.addUpdateRange(0,count)
+      index.needsUpdate=true
+    }
+  }
+  return {geometry,update}
 }
 
 // Gerstner swells. Pack wave vector, amplitude and phase for the vertex

@@ -120,6 +120,8 @@ export function makeFireworks(common,sound) {
     return slot
   }
 
+  // Compile one shell ahead of time. Subsequent slots share its programs.
+  create().item.visible=false
   function launch(now,target,radius,palette,shape,originX=target.x,bin=null,age=null) {
     const slot=slots.find(s=>!s.item.visible) ??
       (slots.length<limit?create():slots.reduce((a,b)=>a.start<b.start?a:b))
