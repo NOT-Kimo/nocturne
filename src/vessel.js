@@ -164,7 +164,8 @@ export function trawler(uniforms, renderer, makeLamps) {
   uniforms.uMirrorVP={value:new THREE.Matrix4()}
   uniforms.uDetail={value:0}
   const ndc=new THREE.Vector3()
-  function prepare(camera) {
+  function prepare(camera,nearbyPier) {
+    lamp.material.depthTest=nearbyPier
     const t=uniforms.uTime.value, signal=uniforms.uSignal.value
     deck.intensity=2.3+.16*Math.cos(t*.76)+signal*8.
     key.intensity=1.42*(1-.95*uniforms.uEclipse.value)*THREE.MathUtils.lerp(uniforms.uMoonlight.value,1.6,uniforms.uDay.value)

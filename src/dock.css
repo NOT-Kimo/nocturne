@@ -159,6 +159,163 @@ dialog[open] { opacity:var(--sleep-light,1) }
   #timeline:not(.compact) #expand svg { transform:rotate(180deg) }
   #wish { top:calc(var(--top) + 66px); bottom:auto }
 }
+/* Keeper studio */
+#keeper[data-active] { color:var(--gold); background:#ffcf921a }
+#keeper-panel header { gap:7px; margin-left:5px }
+#keeper-panel header > button { order:1 }
+#keeper-panel header h2 { margin-right:auto }
+#keeper-purpose {
+  display:flex; flex-shrink:0; padding:3px; margin-bottom:9px; border-radius:16px;
+  background:#090c1699; border:1px solid var(--line)
+}
+#keeper-purpose button {
+  display:flex; flex:1; align-items:center; justify-content:center; gap:7px;
+  height:36px; border-radius:12px; color:var(--dim); font:500 13px system-ui
+}
+#keeper-purpose svg { width:16px; height:16px }
+#keeper-purpose [aria-pressed=true] { background:#ffdaaa22; color:var(--gold) }
+#keeper-purpose button:hover { background:#ffdaaa18 }
+#party,#edit-seat,#pier-views { display:flex; padding:3px; border-radius:16px; background:#03060e61 }
+#party button,#edit-seat button,#pier-views button {
+  border-radius:13px; width:auto; flex:1; font:12px system-ui; color:var(--dim); height:34px
+}
+#party button { height:28px; padding:0 10px }
+#edit-seat button { min-width:0; padding:0 5px; display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#party button[aria-pressed=true],#edit-seat button[aria-pressed=true],#pier-views button[aria-pressed=true] {
+  background:#ffdaaa20; color:var(--gold); box-shadow:inset 0 0 0 1px #ffdaaa36
+}
+#keeper-name { margin:10px 0 5px }
+#gestures > div { padding:5px 0; border-bottom:1px solid var(--line) }
+#gestures [aria-pressed=true]::after { content:"✓"; margin-left:auto }
+#gestures .switch { padding-left:12px }
+#pier-views {
+  position:absolute; bottom:var(--bottom); left:50%; transform:translateX(-50%); gap:3px;
+  background:#0c1019df; backdrop-filter:blur(16px); border:1px solid var(--line); box-shadow:0 5px 24px #0005;
+}
+#pier-views button { display:flex; align-items:center; justify-content:center; gap:7px; padding:0 14px; height:36px }
+#pier-views svg { width:16px }
+#pier-views button[id] { color:var(--gold); white-space:nowrap }
+main:has(#pier-views:not([hidden]) #skip-arrival:not([hidden])) nav:not(:hover,:focus-within,:has(.panel:not([hidden]))) {
+  opacity:.15
+}
+main:has(#pier-views:not([hidden]) #skip-arrival:not([hidden])) :is(#keeper-panel,#wish)[hidden] {
+  transition:none
+}
+@media(min-height:446px) {
+  #pier-views:has(#skip-arrival:not([hidden])) {
+    top:var(--top); bottom:auto; left:max(12px,env(safe-area-inset-left)); transform:none; border-radius:24px
+  }
+}
+@media(max-width:580px), (max-height:445px) {
+  #pier-views button[id] { padding:0 10px }
+  #pier-views button[id] span { display:none }
+  #pier-views button[id] svg { display:block; width:18px }
+}
+@media(max-width:410px) {
+  #pier-views button[value] { padding:0 8px; gap:4px }
+}
+@media(max-width:355px) {
+  #pier-views button[value] svg { display:none }
+}
+body:is(.ui-hidden,.immersed,:has(.panel:not([hidden]))) #pier-views { display:none }
+#letter small:not(:empty) { display:block; text-align:center; color:#ffcc8a; font:italic 19px Georgia,serif; margin:10px 0; overflow-wrap:anywhere }
+#wardrobe > div { display:flex; align-items:center; gap:3px; min-height:41px }
+#wardrobe span { padding-left:8px; margin-right:auto }
+#wardrobe button { width:36px; height:36px; position:relative }
+#wardrobe button[style]::before {
+  content:""; background:var(--dye); border-radius:50%; width:24px; height:24px;
+  box-shadow:inset 0 1px 2px #fff4, inset 0 -4px 8px #08051133;
+}
+#wardrobe button[style][aria-pressed=true] { background:none; box-shadow:inset 0 0 0 1.5px var(--gold) }
+#wardrobe button:not([style]) { width:auto; padding:0 9px; border-radius:12px; font-size:12px }
+#keeper-panel label { display:block; margin:10px 8px 7px }
+#keeper-panel textarea,#pier-url,#keeper-name {
+  display:block; width:100%; background:#080a1366; color:var(--ink); font:16px/1.4 system-ui;
+  resize:none; padding:9px; border:1px solid var(--line); border-radius:12px;
+}
+#keeper-panel .mix-actions { border:none; padding:0; margin:10px 0 }
+#keeper-panel #copy-pier, #keeper-panel #see-pier:has(+ [hidden]) { background:var(--gold); color:#271811 }
+#keeper-panel small { margin-bottom:8px }
+#read-note, #letter button {
+  display:flex; gap:9px; align-items:center; justify-content:center; width:auto;
+  border-radius:24px; padding:0 20px; background:#19151cf2; border:1px solid #ffcf9255;
+  color:var(--gold); font:14px system-ui;
+}
+#read-note {
+  position:absolute; top:var(--top); left:max(12px,env(safe-area-inset-left));
+  background:linear-gradient(145deg,#fff0c9,#ffc58d); color:#271811; box-shadow:0 0 24px #ffc38133
+}
+#read-note:hover { background:#ffebd1 }
+@media(min-width:600px) and (min-height:446px) {
+  main:has(#pier-views:not([hidden])) #wish {
+    left:max(12px,env(safe-area-inset-left)); top:var(--top); bottom:auto; transform:none
+  }
+  main:has(#pier-views:not([hidden])):has(#read-note:not([hidden])) #wish {
+    top:calc(var(--top) + 52px)
+  }
+}
+body:is(.ui-hidden,.immersed,:has(.panel:not([hidden]))) #read-note { display:none }
+#letter div { white-space:pre-wrap; overflow-wrap:anywhere; font:23px/1.5 Georgia,serif; text-align:center }
+#letter button { margin:22px auto 0 }
+@media(max-width:740px) and (min-height:446px), (max-aspect-ratio:1/1) and (min-height:446px) {
+  #keeper-panel {
+    top:calc(50% + 2dvh); transform:none; max-height:calc(48dvh - var(--inset)); padding:7px 9px;
+    width:min(370px,calc(100vw - var(--right) - 72px));
+    right:max(calc(100% + 7px),calc(50vw - var(--right) - 215px))
+  }
+  #keeper-panel header { margin-bottom:0 }
+  #keeper-purpose { margin-bottom:5px; padding:2px }
+  #keeper-purpose button { height:30px; font-size:12px; gap:4px }
+  #keeper-panel label { margin:4px 8px }
+  #keeper-panel textarea,#keeper-name { padding:6px 8px; line-height:1.3 }
+  #keeper-name { margin-top:6px }
+  #keeper-panel { display:flex; flex-direction:column }
+  #keeper-panel header,#edit-seat, #keeper-panel footer { flex-shrink:0 }
+  #appearance,#compose-note,#gestures { overflow:auto; scrollbar-width:thin; overscroll-behavior:contain }
+  #gestures button { height:36px }
+  #gestures .switch { font-size:12px; gap:4px; padding:0 6px }
+  #party button { padding:0 7px }
+  #keeper-panel .mix-actions { margin:6px 0 0; flex-wrap:nowrap }
+  #keeper-panel small { margin:5px 4px; line-height:1.3; min-height:0 }
+  #keeper-panel .wide, #keeper-panel .mix-actions button { height:35px }
+  #wardrobe > div, #glasses { min-height:32px; height:32px }
+  #wardrobe button { width:31px; height:32px }
+  #wardrobe button:not([style]) { padding:0 5px }
+}
+@media(max-width:540px) {
+  #pier-views button { padding:0 11px }
+  #pier-views { bottom:var(--inset) }
+}
+@media(max-height:650px) {
+  #keeper-panel { display:block }
+  #appearance,#compose-note,#gestures { overflow:visible }
+}
+@media(max-height:445px) {
+  nav > button { width:min(42px,10.7vw) }
+  main:has(#pier-views:not([hidden])) #wish {
+    left:max(12px,env(safe-area-inset-left)); top:auto; bottom:calc(var(--bottom) + 52px); transform:none
+  }
+  #read-note { top:auto; bottom:var(--bottom) }
+  #pier-views { top:var(--top); bottom:auto; left:10px; transform:none }
+  #pier-views button { padding:0 8px }
+  #pier-views svg { display:none }
+}
+@media(max-height:445px) and (max-width:630px) {
+  main:has(#pier-views:not([hidden])) #wish { font-size:12px; padding:0 9px }
+  #pier-views { top:auto; bottom:var(--bottom); left:auto; right:10px }
+  #read-note { font-size:12px; padding:0 9px }
+  #read-note svg { display:none }
+}
+@media(max-width:370px) {
+  #keeper-purpose svg { display:none }
+  #edit-seat button { font-size:11px; padding:0 1px }
+  #edit-seat button:nth-child(3) { flex:1.4 }
+  #keeper-panel header { gap:2px }
+  #keeper-panel header h2 { font-size:18px }
+  #wardrobe { font-size:11px }
+  #wardrobe button:not([style]) { font-size:11px; padding:0 4px }
+  #wardrobe button[style] { width:28px }
+}
 @media(prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation:none!important; transition:none!important }
 }

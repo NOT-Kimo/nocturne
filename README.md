@@ -4,9 +4,40 @@
 
 Watch a meteor shower over a moonlit sea, launch fireworks and release a wish among a thousand floating lanterns. Watch lightning cross the water and stay for sunrise as gulls cross the light over the waves. Nocturne runs in a WebGL 2 browser. All imagery is procedural. For offline viewing, [build the project](#build) and open `dist/index.html`. The single file includes Three.js and the soundtrack.
 
+## Together
+
+The homepage opens on the ocean, even if you have saved characters. Choose **Meet the Keeper** (the person and star below Play) to visit the pier.
+
+- **My Together** remembers your characters in this browser. Edit **Me** and **You** to choose names, outfits, height and mood. Scroll within the clothing choices on smaller screens. Quiet, Curious and Playful change the pace and energy of each Keeper's movements. Set **Gestures** and choose **Sit together** to look out to sea. **Solo** keeps the second character and gestures for when you return to **Pair**.
+- **Send a gift** starts with a copy of your characters. Customize it, add a **Note** and try **Preview** before choosing **Copy link** or **Save gift**. Changes to the draft stay in this tab until you reload or close it.
+- **Gift copy** appears in the editor when you open a received link or file. Editing or sharing that copy leaves both your saved characters and your own draft alone. Choose **My Together** to return to your characters, or **Return to ocean** to leave the pier. Older single-Keeper links still open in Solo.
+
+Choose **Note** to write up to 180 characters. Select **Preview** to see the same opening as the recipient. In Pair, the sender waits by the lamp. The recipient walks down the pier, sits beside them and returns a smile. After about 12 seconds the camera settles behind them in **Sea**. Tap either Keeper or choose **Open your note** to read the dedication. With no names or message, tap an individual Keeper for a wave.
+
+**Skip arrival** goes straight to the seated pair. **Replay arrival** starts the walk again and clears any active wish. On small screens look for the circular arrow with a play triangle. **Space** pauses the walk and the camera together. Dragging takes over the camera while the Keepers continue. Reduced motion opens directly in Sea with the note available. Solo keeps its portrait greeting.
+
+Preview starts at midnight with the gift’s rain choice. The editor and ocean recover your earlier weather and time when you return, unless you changed them during the preview. Your device’s display and atmosphere preferences still apply.
+
+In **Pair → Gestures**, choose how to sit. **Side by side** is the default, including for older pair links. **Hold hands** keeps the inside hands together while either Keeper points. **Head on shoulder** lets the shorter Keeper lean in, or **Me** at equal heights. They sit up for the shooting star and settle back together afterward.
+
+- **Rain & shared umbrella** adds rain to this pair’s gift. The umbrella also appears when you choose rainy weather at the pier. Returning to the ocean restores the earlier weather unless you chose another condition in Weather.
+- **Wish lantern** gives the viewer a **Make a wish** button. In Preview or a gift, type up to 100 characters and choose **Release lantern**. Watch the Keepers lift it together in Portrait, or try Sea to see it drift away. With reduced motion, they hold the light still. The option travels with the gift. The words stay in this tab and disappear after 12 seconds or when you leave the preview.
+
+In **Pair**, wait a few seconds after the arrival. One Keeper spots a shooting star and points. Watch the other follow their gaze and return a smile. **Portrait** gives the clearest view of their faces. They take turns spotting stars if you stay.
+
+Select **Star** (the circular arrow with a star on small screens) to replay the meteor with the other Keeper pointing. Tap the sky for your own meteor or tap a Keeper to interrupt. Closing a note restarts the wait for a shooting star. Reduced motion skips the automatic meteor and hides both replay buttons.
+
+Switch between **Portrait**, **Angle** and **Sea** to see the faces, watch from beside the pier or look out over the water. Drag to take over the orbit, pinch or scroll to zoom and tap the sky for a meteor. Press **H** to hide or restore the interface. Reduced motion keeps both Keepers still and cuts directly between views. **Return to ocean**, **Home** or starting a show leaves the pier.
+
+- On a web server, **Copy link** puts the designs, names, gestures and note in the URL fragment. A link made on localhost is for testing on that computer.
+- When you open `dist/index.html` directly, **Save gift** downloads a self-contained `Nocturne.html`. Open the file in a WebGL 2 browser. Some messaging services block HTML attachments.
+- Anyone with the link or file can read the names and note. Your saved characters use local storage for this site and browser profile. Clearing site data removes them. When storage is unavailable, they last only in the tab. Notes and wishes are excluded from personal storage. Apart from the rain option in Gestures, your weather settings stay separate, as do custom songs and wishes.
+
+See the [Together working plan](TOGETHER.md) for milestones and review questions.
+
 ## Controls and weather
 
-- The right-hand dock has controls for the tour, scenes, weather, presets, sound mixer, settings and hiding the interface. Hover or focus a button for its name. In short landscape windows the dock sits at the top right. Open **Settings → Display** for shooting stars, cinematic bars, fullscreen and resetting the view.
+- The right-hand dock has controls for the tour, Keeper, scenes, weather, presets, sound mixer, settings and hiding the interface. Hover or focus a button for its name. In short landscape windows the dock sits at the top right. Open **Settings → Display** for shooting stars, cinematic bars, fullscreen and resetting the view.
 - Select the **eye** or press **H** to hide the controls while the scene continues. Press **H** or **Escape** to bring them back, or use the small arrow at the bottom right. The arrow fades when idle and reappears with pointer movement.
 - Open **Weather** for three views. **Weather** lets you choose Clear, Cloudy, Rain or Storm. Adjust cloud cover, rain intensity and lightning brightness there. Set brightness to zero to keep the thunder without flashes.
 - **Evolving storm** brings a front across the horizon. Distant lightning and muffled thunder give way to gusts, heavier rain and stronger waves. The rain recedes, the clouds clear and the 108-second cycle repeats. Use **Storm** for continuous rain and lightning.
@@ -56,6 +87,8 @@ For example, choose **Fireworks + lanterns** to start the song with the first la
 
 Use Node.js 22 or newer and npm. Run `npm ci` followed by `npm run build` to produce a single HTML document. Run `npm run dev` to serve it at `http://localhost:3000`. Refresh the browser after edits. No build tools or server are needed to view the finished HTML.
 
+For a local review, run `node build.mjs --together` and open `dist/Together.html`. This builds the usual ocean entry point and a separate offline example gift with Hold hands and Wish lantern selected. To try links locally, serve the output with `python -m http.server 4317 --bind 127.0.0.1 --directory dist` and visit [the sample gift](http://127.0.0.1:4317/Together.html). Run `node --test` for the test suite.
+
 ## GitHub Pages
 
 In the repository, open **Settings → Pages** and choose **GitHub Actions** as the source. Push to `main` or run **Actions → Publish Nocturne → Run workflow**. The workflow builds the site and deploys only `dist/`. Open the deployment link in the workflow summary to visit the site.
@@ -65,6 +98,8 @@ Visitors can choose their own music and write wishes. Both stay in their browser
 ## Inside the scene
 
 - `src/main.js` coordinates the render passes, interaction events, camera and scene clock. `navigation.js` handles gestures and inertia. `tour.js` contains the camera path. `show.js` schedules launches by working backwards from each burst's musical cue.
+- `pier.js` manages the editor and starts the same sequence for Preview, links and files. `arrival.js` samples the walk and solves each leg from a moving ankle target. `pier-camera.js` uses the same scene clock for the approach and turn to Sea. Once the pair settles, `together.js` schedules a shared meteor. `keeper-motion.js` samples the two performances with different reaction times and eye lines for each Keeper.
+- `gestures.js` fits the arms and resting cheek to the animated bodies. The lantern shares its paper and glow with the lantern show. `umbrella.js` builds the curved fabric panels, ribs, piping and stand.
 - Where parallel shader compilation is available, the opening passes compile together. The close-up and effect programs start compiling after the first render.
 - `playback.js` controls the timeline and chapters. `music.js` manages local audio selection, cueing and preview. `sound.js` keeps playback synchronized with the tour.
 - `shower.js` schedules 1,595 meteor tracks across the sky, including 17 bright fireballs. The chapter clock drives their flights, fading trails and cooling fragments. A texture carries the moving light of the meteors to the water. `dawn.js` moves the moon, sun and gulls while the sky and water shaders share the sun’s direction and the changing light.

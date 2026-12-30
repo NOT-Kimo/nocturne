@@ -22,6 +22,7 @@ import { daybreak } from './dawn.js'
 import { makeMeteors } from './meteors.js'
 import { makeFireworks } from './fireworks.js'
 import { makeLanterns } from './lanterns.js'
+import { pierStudio } from './pier.js'
 
 const canvas = document.querySelector('canvas')
 // On software WebGL, reserve multisampling for the close-up lens pass.
@@ -139,6 +140,7 @@ function createScene() {
   function touch(ray,power=1,other=null,gesture='tap') {
     paused=false
     sounds.update(ray.y,uniforms.uEclipse.value,false)
+    if(gesture==='tap' && !other && studio.greet(camera,ray,time)) return
     if(gesture==='firework') return fireworks.single(time,camera,ray)
     const stroke=gesture==='wake'
     if (!stroke && dir.angleTo(ray) < Math.max(radius*1.45, 23*camera.getFilmHeight()/camera.getFocalLength()/canvas.clientHeight)) {
@@ -149,6 +151,7 @@ function createScene() {
       const atSurface=v=>swells.hit(camera.position,v)
       ripple(atSurface(ray),power,other&&atSurface(other),stroke)
     } else {
+      studio.look(time,ray)
       sounds.play('meteor',pan(ray),.78,.98-.09*power)
       const from=camera.position.clone().addScaledVector(ray,210)
       const impact=reachesWater() ? p=>ripple(p,Math.min(1.95,1.03+.54*power),from) : null
@@ -172,6 +175,7 @@ function createScene() {
       sounds.update(0,0,state)
     },
     begin() {
+      studio.leave()
       reset()
       sounds.restart()
       sounds.unlock()
@@ -200,12 +204,15 @@ function createScene() {
       touch(ray,event==='pool'?1.12:1)
     }
   })
-  const view=navigation(camera,canvas,home,touch,()=>{paused=!paused},reset,dir,guide,sounds.unlock,isBoat)
+  const view=navigation(camera,canvas,home,touch,()=>{paused=!paused},()=>{
+    studio.leave()
+    reset()
+  },dir,guide,sounds.unlock,isBoat)
   const weather=weatherControl(guide,mode=>{
     paused=false
     if(mode==='rain'||mode==='storm'||mode==='live') sounds.unlock()
   })
-  const lanterns=makeLanterns(uniforms,guide,canvas)
+  const lanterns=makeLanterns(uniforms,guide,canvas,()=>{paused=false})
   presets(weather,sounds.unlock)
   sounds.setupMusic(guide)
   const shower=meteorShower(uniforms)
@@ -213,7 +220,22 @@ function createScene() {
   const effects=new THREE.Group()
   effects.add(meteors,fireworks,lanterns,shower,dawn,storm)
   scene.add(base,effects)
-  let forceFrame=true, moving=false, settled=0
+  let forceFrame=true, moving=false, settled=0, reduced=motion.matches
+  let openingGift=false
+  const studio=pierStudio(scene,uniforms,weather,lanterns.wish,action=>{
+    guide.cancel()
+    if(action!=='edit') view.recenter()
+    if(action==='preview') {
+      reset()
+      openingGift=true
+    }
+    paused=false
+  },()=>{forceFrame=true},(time,leader,pier)=>{
+    const across=new THREE.Vector3(1,0,0).applyQuaternion(pier.quaternion)
+    const right=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0)
+    const side=(leader?1:-1)*(right.dot(across)<0?-1:1)
+    return meteors.pierStar(camera,time,side,canvas.clientHeight<=445)
+  })
   function resize() {
     const w=canvas.clientWidth, h=canvas.clientHeight
     if(!w || !h) return
@@ -227,7 +249,7 @@ function createScene() {
   }
   resize()
   // Pointer picking can run while the first set of shaders is linking.
-  view.update(0,false,false)
+  view.update(0,false,false,studio)
   new ResizeObserver(resize).observe(canvas)
   canvas.addEventListener('webglcontextrestored',()=>{ forceFrame=true })
   document.addEventListener('visibilitychange',()=>{ last=performance.now() })
@@ -270,7 +292,8 @@ function createScene() {
     const t=oceanTime
     boat.position.set(98+Math.sin(t*.006)*16,.09*Math.cos(t*1.11)+.048*Math.sin(.79*t),-856)
     boat.rotation.set(.034*Math.sin(t*1.42)+.024*Math.sin(t*.52),-.19+.06*Math.sin(.21*t),.019*Math.cos(t*1.46)+.012*Math.sin(t*.86))
-    const changed=view.update(dt,focus.drift,paused)
+    studio.advance(time,motion.matches)
+    const changed=view.update(dt,focus.drift,paused,studio)
     if(software) {
       settled=changed ? 0 : settled+dt
       if(changed && !moving || moving && settled>.32) {
@@ -280,7 +303,8 @@ function createScene() {
     }
     sounds.update(Math.sin(camera.rotation.x),uniforms.uEclipse.value,paused)
     if(!prepareUntil) sounds.syncShow(guide)
-    if(paused && !changed && !forceFrame) return
+    if(paused && !changed && !forceFrame && reduced===motion.matches) return
+    reduced=motion.matches
     uniforms.uTime.value=t
     uniforms.uClock.value=time
     uniforms.uOpen.value=smooth(intro,0,1.95)
@@ -294,10 +318,11 @@ function createScene() {
     moon.scale.setScalar(uniforms.uRadius.value/radius)
     const skyChanged=uniforms.uStorm.value>0 || uniforms.uDay.value>0 || uniforms.uShower.value>0
     const step=paused?0:elapsed
-    const local=updateEnvironment(weather,guide.engaged,step,motion.matches)
+    const local=updateEnvironment(weather,guide.engaged,step,motion.matches,openingGift)
     dawn.update(guide.sunriseTime,local)
     shower.update(guide.showerTime,camera)
-    const weatherClock=storm.update(guide,camera,weather,step,local)
+    const weatherClock=storm.update(guide,camera,weather,step,local,openingGift)
+    openingGift=false
     updateMist()
     const amplitude=uniforms.uWaves.value*(1+.56*uniforms.uRain.value)
     swells.update(t,Math.min(2.35,amplitude))
@@ -307,13 +332,14 @@ function createScene() {
     uniforms.uSignal.value=Math.exp(-Math.max(0,time-signal)*.88)*(.56+.44*Math.sin((time-signal)*8))
     uniforms.uBoat.value.copy(boat.position)
     for (const event of events) if(time-event.z>7.6) event.w=0
+    const pierWish=studio.update(time,reduced)
     meteors.update(time)
     fireworks.update(time)
-    lanterns.update(guide.lanternTime,camera)
+    lanterns.update(guide.lanternTime,camera,pierWish)
     grid.update(camera,swells.values,events,flow)
     ocean.visible=grid.geometry.drawRange.count>0
     if(ocean.visible) wind.draw(camera)
-    prepare(camera)
+    prepare(camera,studio.active)
     sky.draw(camera, forceFrame || skyChanged || uniforms.uStorm.value>0 || changed || open<1 || eclipse<13)
     optics.expose(scene,camera)
     forceFrame=false

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { cinematicBars, dock } from './controls.js'
+import { pierCamera } from './pier-camera.js'
 
 const { clamp, degToRad, radToDeg } = THREE.MathUtils
 const turn = 2 * Math.PI
@@ -25,11 +26,12 @@ export function navigation(camera, canvas, home, touch, toggle, reset, moon, gui
   }
   dock(wake)
   function applyLimits() {
-    to.pitch = clamp(to.pitch, -1.43, 1.42)
-    to.fov = clamp(to.fov, 2.1, 84)
+    to.pitch = onPier?clamp(to.pitch,home.pitch-.48,home.pitch+.62):clamp(to.pitch,-1.43,1.42)
+    to.fov = onPier?clamp(to.fov,21,72):clamp(to.fov,2.1,84)
   }
   function rotate(dx,dy) {
     guide.cancel()
+    if(onPier) onPier.manual()
     goingHome=false
     const a = 2*Math.tan(degToRad(to.fov)*.5)/canvas.clientHeight
     to.yaw += dx*a*clamp(1/camera.aspect,1,1.85)
@@ -38,11 +40,13 @@ export function navigation(camera, canvas, home, touch, toggle, reset, moon, gui
   }
   function zoom(factor,x=canvas.clientWidth/2,y=canvas.clientHeight/2) {
     guide.cancel()
+    if(onPier) onPier.manual()
     goingHome=false
     // Keep the point under the cursor in place while the focal length changes.
     const oldTan = Math.tan(degToRad(to.fov)*.5)
     to.fov=radToDeg(2*Math.atan(oldTan*factor))
     applyLimits()
+    if(onPier) return
     const nextTan = Math.tan(degToRad(to.fov)*.5)
     const sx = (2*x-canvas.clientWidth)/canvas.clientHeight
     const sy = 1-2*y/canvas.clientHeight
@@ -199,7 +203,20 @@ export function navigation(camera, canvas, home, touch, toggle, reset, moon, gui
   })
 
   let phase=0, sway=0
-  function update(dt,drifting,paused) {
+  function recenter() {
+    driftX=driftY=phase=sway=0
+    Object.assign(current,home)
+    Object.assign(to,home)
+  }
+  const pier=pierCamera()
+  let onPier=null
+  function update(dt,drifting,paused,studio) {
+    const reframed=!!onPier!==studio.active
+    if(onPier && !studio.active) {
+      recenter()
+      pier.reset()
+    }
+    onPier=studio.active?studio:null
     const a = reduced.matches ? 1 : 1-Math.exp(-dt*(goingHome?5:pointers.size?22:11))
     let changed=guide.update(dt,current)
     if(guide.engaged || changed) {
@@ -220,7 +237,7 @@ export function navigation(camera, canvas, home, touch, toggle, reset, moon, gui
     let {pitch,yaw,fov} = current
     // Drift around the user's framing without accumulating input or moving
     // the tour camera. Scale angular travel down with telephoto zoom.
-    if(guide.engaged || reduced.matches) sway=phase=0
+    if(guide.engaged || reduced.matches || studio.arrival) sway=phase=0
     else if(!paused) {
       const target=drifting && !pointers.size && !goingHome ? 1 : 0
       sway+=(target-sway)*(1-Math.exp(-dt*.9))
@@ -235,18 +252,25 @@ export function navigation(camera, canvas, home, touch, toggle, reset, moon, gui
       yaw+=amount*.29*Math.min(1,camera.aspect)*Math.sin(phase)
       pitch+=amount*(.065*Math.cos(1.8*phase)-.065)
     }
-    camera.rotation.set(pitch,yaw,0,'YXZ')
-    // Small orbital parallax, with an inward dolly as the field narrows.
-    const dolly = 13*(1-fov/home.fov)
-    camera.position.set((dolly-9)*-Math.sin(yaw),8-.21*dolly+1.2*(Math.sin(home.pitch)-Math.sin(pitch)),(9-dolly)*Math.cos(yaw)-9)
-    camera.fov=fov
+    if(onPier) {
+      const driftPitch=pitch-current.pitch,driftYaw=yaw-current.yaw
+      changed=pier.update(camera,canvas,studio,current,home,dt,reduced.matches,recenter)||changed
+      camera.rotation.x+=driftPitch
+      camera.rotation.y+=driftYaw
+    } else {
+      camera.rotation.set(pitch,yaw,0,'YXZ')
+      // Small orbital parallax, with an inward dolly as the field narrows.
+      const dolly = 13*(1-fov/home.fov)
+      camera.position.set((dolly-9)*-Math.sin(yaw),8-.21*dolly+1.2*(Math.sin(home.pitch)-Math.sin(pitch)),(9-dolly)*Math.cos(yaw)-9)
+      camera.fov=fov
+    }
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     guide.trigger()
-    const atHome = !guide.engaged && Math.abs(current.pitch-home.pitch)<.001 && Math.abs(current.yaw)<.001 && Math.abs(fov-home.fov)<.05
+    const atHome = !onPier && !guide.engaged && Math.abs(current.pitch-home.pitch)<.001 && Math.abs(current.yaw)<.001 && Math.abs(fov-home.fov)<.05
     if(atHome) goingHome=false
     if (returnButton.hidden!==atHome) returnButton.hidden=atHome
-    return changed
+    return changed || reframed
   }
-  return { update }
+  return { update, recenter }
 }

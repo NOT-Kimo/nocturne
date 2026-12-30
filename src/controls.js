@@ -173,6 +173,33 @@ export function weatherControl(guide,activate) {
   const levels=sliders(root,100)
   // Start clear on each visit. Lightning is always an explicit choice.
   let mode='clear', time='midnight', view='weather-view'
+  // Preview borrows the recipient's opening sky. Restore the editor's
+  // weather and clock independently unless the viewer changes them.
+  let previous, previousTime
+  function pierWeather(rain,preview=false) {
+    if(preview || rain) {
+      previous??=mode
+      mode=rain?'rain':'clear'
+    } else if(previous!==undefined) {
+      mode=previous
+      previous=undefined
+    }
+    if(preview) {
+      previousTime??={time,cycle:cycle.checked}
+      time='midnight'
+      cycle.checked=false
+    } else if(previousTime) {
+      time=previousTime.time
+      cycle.checked=previousTime.cycle
+      previousTime=undefined
+    }
+    display(guide.engaged)
+  }
+  function setMode(value) {
+    previous=undefined
+    mode=value
+    root.dispatchEvent(new Event('modechange'))
+  }
   function display(engaged) {
     const storm=mode==='storm'||mode==='live'
     button.toggleAttribute('data-active',!engaged && (mode!=='clear'||time!=='midnight'||cycle.checked))
@@ -208,14 +235,15 @@ export function weatherControl(guide,activate) {
     display(guide.engaged)
   })
   for(const choice of choices) choice.addEventListener('click',()=>{
-    mode=choice.value
+    setMode(choice.value)
     apply()
   })
   for(const sky of skies) sky.addEventListener('click',()=>{
+    previousTime=undefined
     time=sky.value
     apply()
   })
-  cycle.addEventListener('change',apply)
+  cycle.addEventListener('change',()=>{ previousTime=undefined; apply() })
   panel.addEventListener('input',apply)
   air.addEventListener('input',apply)
   document.querySelector('#reset-air').addEventListener('click',()=>{
@@ -227,23 +255,24 @@ export function weatherControl(guide,activate) {
   })
   display(false)
   function restore(item) {
-    mode=item.mode
+    previousTime=undefined
+    setMode(item.mode)
     time=item.time
     cycle.checked=item.cycle
     apply()
   }
-  return {levels,display,report,selectTime,restore,get mode(){return mode},get time(){return time},get cycle(){return cycle.checked}}
+  return {levels,display,report,selectTime,restore,pierWeather,get mode(){return mode},get time(){return time},get cycle(){return cycle.checked}}
 }
 
 // Keep a wish in memory only while it is crossing the sky.
-export function wishControl(guide) {
+export function wishControl(guide,onPierRelease) {
   const button=document.querySelector('#wish')
   const dialog=document.querySelector('#wish-form').closest('dialog')
   const form=document.querySelector('#wish-form')
   const input=document.querySelector('#message')
   const release=document.querySelector('#release')
   const caption=document.querySelector('#wish-text')
-  let resume=false, released=null
+  let resume=false, released=null, pierTime=null
   button.addEventListener('click',()=>{
     resume=guide.playing
     if(resume) guide.pauseResume()
@@ -261,7 +290,8 @@ export function wishControl(guide) {
   form.addEventListener('submit',e=>{
     e.preventDefault()
     if(!input.value.trim()) return
-    released=guide.lanternTime
+    released=pierTime??guide.lanternTime
+    if(pierTime!==null) onPierRelease()
     caption.textContent=input.value.trim()
     caption.style.opacity=0
     resume=true
@@ -273,15 +303,28 @@ export function wishControl(guide) {
     input.value=''
     release.disabled=true
     if(resume && guide.engaged && !guide.playing) guide.pauseResume()
+    if(pierTime!==null) document.querySelector('canvas').focus()
   })
   return {
     get released(){return released},
-    update(seconds) {
-      if(released!==null && (seconds===null || seconds-released>=12 || seconds<released)) {
+    get open(){return dialog.open},
+    resetPier() {
+      if(pierTime===null) return
+      if(dialog.open) dialog.close()
+      pierTime=released=null
+      caption.textContent=''
+      button.hidden=true
+    },
+    pierAge(time){return pierTime===null || released===null || time-released>=12 ? null : time-released},
+    update(seconds,time=null) {
+      const changed=(time===null)!==(pierTime===null)
+      pierTime=time
+      const now=time??seconds
+      if(released!==null && (changed || now===null || now-released>=12 || now<released)) {
         released=null
         caption.textContent=''
       }
-      button.hidden=seconds===null || seconds<2 || seconds>52 || released!==null
+      button.hidden=released!==null || time===null && (seconds===null || seconds<2 || seconds>52)
     },
     follow(canvas,position,opacity) {
       const bounds=canvas.getBoundingClientRect()

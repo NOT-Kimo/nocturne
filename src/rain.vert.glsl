@@ -1,7 +1,7 @@
 attribute vec4 seed;
 uniform vec4 uSwells[SWELL_COUNT],uStrike;
 uniform float uWeatherTime,uRain,uPixel,uWind;
-uniform bool uFreeWeather;
+uniform bool uFreeWeather,uShelter;
 varying vec2 vLocal;
 varying vec4 vLife;
 
@@ -56,6 +56,8 @@ void main() {
     vec3 velocity=vec3((gust+.085*seed.z)*uWind,-1.,.18*uWind)*speed;
     float flight=period-age;
     vec3 head=hit-flight*velocity;
+    // Stop drops at the canopy instead of letting them fall through it.
+    if(uShelter && head.y<12.4 && length(head.xz-vec2(-.45,-12.8))<5.45) brightness=0.;
     float exposure=.016+.017*size;
     projected=projectionMatrix*viewMatrix*vec4(head-velocity*exposure*(position.y+.5),1.);
     float blur=1.+2.6*(1.-smoothstep(4.,13.,projected.w));

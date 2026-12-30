@@ -238,6 +238,21 @@
         <button id="apply-song" disabled>Use song</button>
       </div>
     </dialog>
+    <button id="read-note" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg>Open your note</button>
+    <div id="pier-views" role="group" aria-label="Pier controls" hidden>
+      <button id="skip-arrival" hidden>Skip arrival<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 10 7-10 7Z M19 5v14"/></svg></button>
+      <button value="portrait" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>Portrait</button>
+      <button value="angle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-32 12 12)"/><circle cx="12" cy="12" r="1"/></svg>Angle</button>
+      <button value="sea" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h18M5 18h14m-10 4h6M6 14a6 6 0 0 1 12 0M12 2v2M3 5l2 2m16-2-2 2"/></svg>Sea</button>
+      <button id="replay-arrival" title="Replay arrival" aria-label="Replay arrival" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 8M10 8l6 4-6 4Z"/></svg><span>Replay arrival</span></button>
+      <button id="replay-moment" title="Replay shooting star" aria-label="Replay shooting star" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 8M13 7l1.4 3.6L18 12l-3.6 1.4L13 17l-1.4-3.6L8 12l3.6-1.4Z"/></svg><span>Star</span></button>
+    </div>
+    <dialog id="letter" aria-label="A note from the pier">
+      <small id="letter-to" dir="auto"></small>
+      <div dir="auto"></div>
+      <small id="letter-from" dir="auto"></small>
+      <form method="dialog"><button autofocus>Back to the pier</button></form>
+    </dialog>
     <nav aria-label="View controls">
       <button id="tour" title="Play guided tour (T)" aria-label="Play guided tour" aria-pressed="false">
         <svg viewBox="0 0 36 36" aria-hidden="true">
@@ -246,6 +261,47 @@
           <path class="on" d="M15.5 13v10m5-10v10" stroke-width="2.4"/>
         </svg>
       </button>
+      <button id="keeper" aria-label="Meet the Keeper" aria-controls="keeper-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M2 21v-1a7 6 0 0 1 7-6h2a7 6 0 0 1 7 6v1M19 2q0 4 4 4-4 0-4 4 0-4-4-4 4 0 4-4Z"/></svg></button>
+      <section id="keeper-panel" class="panel" aria-label="Customize the Keeper" hidden>
+        <header><button aria-label="Close Keeper editor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><h2>Together</h2>
+          <div id="party" role="group" aria-label="Number of Keepers">
+            <button aria-pressed="false">Solo</button><button aria-pressed="true">Pair</button>
+          </div>
+        </header>
+        <div id="keeper-purpose" role="group" aria-label="Together mode">
+          <button id="my-together" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v17l-7-4-7 4Z"/><path d="m9 9 2 2 4-4"/></svg>My Together</button>
+          <button id="send-gift" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3"/></svg><span>Send a gift</span></button>
+        </div>
+        <div id="edit-seat" role="group" aria-label="Edit Keepers">
+          <button aria-pressed="true">Me</button><button aria-pressed="false">You</button>
+          <button aria-pressed="false">Gestures</button><button aria-pressed="false">Note</button>
+        </div>
+        <div id="appearance">
+        <input id="keeper-name" type="text" maxlength="24" dir="auto" autocomplete="off" aria-label="Keeper name" placeholder="Your name (optional)">
+        <div id="wardrobe"></div>
+        <button id="glasses" class="switch" role="switch" aria-checked="false">Round glasses</button>
+        </div>
+        <div id="gestures" hidden>
+          <div role="group" aria-label="Seating pose">
+            <button class="row-button" value="side" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="8" r="3.5"/><circle cx="18" cy="8" r="3.5"/><path d="M1 20v-2a5 5 0 0 1 10 0v2m2 0v-2a5 5 0 0 1 10 0v2"/></svg>Side by side</button>
+            <button class="row-button" value="hands" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m1 10 5-5 6 2 6-2 5 5M1 14l7 6 3-2 3 1 9-6M12 7l-4 4c2 3 4 0 5-1l6 6m-8 2-3-3m6 4-4-5"/></svg>Hold hands</button>
+            <button class="row-button" value="shoulder" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="10" r="4"/><circle cx="16" cy="6" r="4"/><path d="M2 21a7 7 0 0 1 13-4m-3-4c4-3 10-1 10 6v2"/></svg>Head on shoulder</button>
+          </div>
+          <button class="switch" id="pier-rain" role="switch" aria-checked="false">Rain &amp; shared umbrella</button>
+          <button class="switch" id="pier-lantern" role="switch" aria-checked="false">Wish lantern</button>
+          <small>Choose Make a wish at the pier to release the lantern together.</small>
+        </div>
+        <div id="compose-note" hidden>
+          <label for="dedication">A note for someone</label>
+          <textarea id="dedication" dir="auto" maxlength="180" rows="4" autocomplete="off" placeholder="I saved you a seat by the sea…"></textarea>
+        </div>
+        <footer>
+          <div class="mix-actions"><button id="see-pier">Preview</button><button id="copy-pier">Copy link</button></div>
+          <input id="pier-url" aria-label="Link to your Keeper" readonly hidden>
+          <small id="pier-status" role="status"></small>
+          <button class="wide" id="leave-pier">Return to ocean</button>
+        </footer>
+      </section>
       <button id="scenes" aria-label="Scenes" aria-controls="scenes-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3ZM6 7l4-4m3 4 4-4M3 12h18M3 7V3h18v4"/></svg></button>
       <section id="scenes-panel" class="panel" aria-label="Scenes" hidden>
         <header><h2>Scenes</h2><button aria-label="Close scenes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>

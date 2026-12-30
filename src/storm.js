@@ -99,14 +99,15 @@ export function thunderstorm(uniforms,reduced) {
   let last=-1
   Object.assign(uniforms,{
     uBolt:{value:channels}, uStrike:{value:new THREE.Vector4()},
-    uStorm:{value:0}, uRain:{value:0}, uWeatherTime:{value:0}, uFreeWeather:{value:false}, uFront:{value:false}
+    uStorm:{value:0}, uRain:{value:0}, uWeatherTime:{value:0}, uFreeWeather:{value:false}, uFront:{value:false},
+    uShelter:{value:false}
   })
   const group=rainfall(uniforms)
   let cloud=0, rain=0, drift=0, lightning=null, bearing=0, previous=-1
   function approach(value,target,step) {
     return value+THREE.MathUtils.clamp(target-value,-step,step)
   }
-  group.update=(guide,camera,weather,dt,local)=>{
+  group.update=(guide,camera,weather,dt,local,openingGift=false)=>{
     const {mode,levels}=weather
     const free=!guide.engaged
     const front=local?.front
@@ -117,8 +118,8 @@ export function thunderstorm(uniforms,reduced) {
     if(free) {
       const wet=mode==='rain'||mode==='storm'
       const cover=mode==='cloudy' ? levels.clouds : mode==='rain' ? .8 : mode==='storm' ? 1 : 0
-      cloud=approach(cloud,front?.cover??cover,dt*.65)
-      rain=approach(rain,levels.rain*(front?.rain??(wet?1:0)),dt*.8)
+      cloud=approach(cloud,front?.cover??cover,openingGift?1:dt*.65)
+      rain=approach(rain,levels.rain*(front?.rain??(wet?1:0)),openingGift?1:dt*.8)
       if(cloud || rain) drift+=dt
       // Keep the clouds and rainfall continuous across the lightning cycle.
       lightning=front?local.liveTime:mode==='storm'?(lightning??3)+dt:null

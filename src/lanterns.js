@@ -44,7 +44,7 @@ function procession() {
   return crowd.sort((a,b)=>b.distance-a.distance)
 }
 
-export function makeLanterns(common,guide,canvas) {
+export function makeLanterns(common,guide,canvas,onPierRelease) {
   const group=new THREE.Group()
   const crowd=procession()
   const capacity=crowd.length+1
@@ -108,9 +108,10 @@ export function makeLanterns(common,guide,canvas) {
   common.uFestivalHaze={value:0}
   const pose=new THREE.Object3D()
   const projected=new THREE.Vector3()
-  const wish=wishControl(guide)
+  const wish=wishControl(guide,onPierRelease)
+  group.wish=wish
   let count=0
-  function place(x,y,distance,size,age,phase,tint,opacity) {
+  function place(x,y,distance,size,age,phase,tint,opacity,reflect=true) {
     if(opacity<.003) return
     const flicker=1+.06*Math.sin(age*5.8+phase)+.038*Math.cos(age*9.7+phase*3)
     pose.position.set(x,y,-distance)
@@ -119,6 +120,7 @@ export function makeLanterns(common,guide,canvas) {
     pose.updateMatrix()
     body.setMatrixAt(count,pose.matrix)
     glow.setXYZ(count++,opacity,tint,flicker)
+    if(!reflect) return
     const azimuth=x/Math.hypot(x,distance)
     const center=(.5+.5*azimuth)*strip.length
     const width=1.4+Math.min(15,260*size/distance)
@@ -129,14 +131,25 @@ export function makeLanterns(common,guide,canvas) {
     }
   }
   group.visible=false
-  group.update=(seconds,camera)=>{
+  group.update=(seconds,camera,pier)=>{
     group.visible=seconds!==null
-    wish.update(seconds)
+    wish.update(seconds,pier?.time)
+    count=0
     if(!group.visible) {
       common.uFestival.value=common.uFestivalHaze.value=0
+      // The same paper, flame and halo as the show, anchored in pier space.
+      if(pier && wish.released!==null) {
+        const age=wish.pierAge(pier.time)
+        const {x,y,z}=pier.position
+        const alpha=pier.reduced?1:smooth(age,.6,1.24)*(1-smooth(age,9,12))
+        place(x,y,-z,1.43,pier.reduced?0:age,1.1,1,alpha,false)
+        group.visible=count>0
+        upload()
+        projected.set(0,.72,0)
+        wish.follow(canvas,projected,alpha*(pier.reduced?1:1-smooth(age,5,8)))
+      }
       return
     }
-    count=0
     strip.fill(0)
     const fade=1-smooth(seconds,duration-10,duration-.3)
     const narrow=Math.min(1,Math.sqrt(camera.aspect/1.25))
@@ -168,10 +181,14 @@ export function makeLanterns(common,guide,canvas) {
       projected.set(x,y-3,-distance).project(camera)
       wish.follow(canvas,projected,a*(1-smooth(age,4,8)))
     }
-    body.count=haze.count=count
-    body.instanceMatrix.needsUpdate=glow.needsUpdate=texture.needsUpdate=true
+    upload()
+    texture.needsUpdate=true
     common.uFestival.value=fade*smooth(seconds,1,2.4)
     common.uFestivalHaze.value=fade*smooth(seconds,6,31)
+  }
+  function upload() {
+    body.count=haze.count=count
+    body.instanceMatrix.needsUpdate=glow.needsUpdate=true
   }
   return group
 }

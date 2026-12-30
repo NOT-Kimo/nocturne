@@ -38,7 +38,7 @@ export function environment(uniforms) {
   for(const [key,value] of Object.entries(values)) uniforms[key]={value}
   let sky=skies.midnight, start=sky, target='midnight', elapsed=0
   let liveTime=0, windTime=0, cloudTime=0, cycleTime=0
-  function update(weather,engaged,dt,reduced) {
+  function update(weather,engaged,dt,reduced,openingGift=false) {
     const levels=weather.levels
     if(engaged) {
       // Shows use their own lighting, weather and wind clocks.
@@ -47,6 +47,11 @@ export function environment(uniforms) {
       uniforms.uWindTime.value=uniforms.uTime.value
       uniforms.uCloudTime.value=uniforms.uTime.value
       return null
+    }
+    if(openingGift) {
+      target=weather.time
+      start=sky=skies[target]
+      cycleTime=0
     }
     if(weather.time!==target) {
       start=sky

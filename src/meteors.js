@@ -179,7 +179,7 @@ export function makeMeteors(common) {
   // Keep a reusable first slot available for shader compilation.
   slots.push(create())
   slots[0].item.visible=false
-  group.summon = (camera,ray,now,onHit,aim,force)=>{
+  function launch(now,onHit) {
     // Recycle completed streaks first. A quick succession of taps must
     // never cancel the landing of a star already in flight.
     let slot=slots.find(s=>!s.item.visible)
@@ -190,7 +190,30 @@ export function makeMeteors(common) {
       slot=create()
       slots.push(slot)
     }
+    slot.item.visible=true
+    slot.start=now
+    slot.hit=onHit
+    return slot
+  }
+  // The automatic star crosses the open strip above the heads. Reverse
+  // screen direction when looking over the Keepers' shoulders.
+  group.pierStar = (camera,now,side,compact=false)=>{
+    const slot=launch(now,null)
     const {data}=slot
+    function sky(x,y) {
+      const ray=new THREE.Vector3(x*side,y,.5).unproject(camera).sub(camera.position).normalize()
+      ray.y=Math.max(.04,ray.y)
+      return ray.normalize()
+    }
+    // In short landscape windows the dock sits across the top.
+    data.origin.value.copy(camera.position).addScaledVector(sky(.04,compact ? .61 : .91),1120)
+    data.destination.value.copy(camera.position).addScaledVector(sky(.82,compact ? .46 : .57),1010)
+    data.burns.value=true
+    data.duration.value=1.92
+    return ()=>{ if(slot.start===now) slot.item.visible=false }
+  }
+  group.summon = (camera,ray,now,onHit,aim,force)=>{
+    const {data}=launch(now,onHit)
     data.burns.value=!onHit
     if(data.burns.value) {
       skyPath(camera,ray,aim,force,data)
@@ -207,9 +230,6 @@ export function makeMeteors(common) {
       data.destination.value.y=.15
       data.duration.value=(.81+ray.y*1.07)/Math.sqrt(force)
     }
-    slot.item.visible=true
-    slot.start=now
-    slot.hit=onHit
   }
   group.update=now=>{
     for(const slot of slots) {
