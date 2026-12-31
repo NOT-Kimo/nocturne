@@ -17,7 +17,7 @@ export function pierShot(view,paired,editing,stacked,width,height,sheltered=fals
   const distance=Math.max(sheltered || stacked ? 19 : compact?16.5:editing?14:sea?19:16,span/(available*scale))
   const shift=Math.atan(reserved*.5*scale)
   const elevation=sea?5.35:sheltered?3.95:angle?3.55:2.56
-  const pitch=stacked ? -.226 : editing ? -.012 : sea ? .054 : angle ? -.053 : .008
+  const pitch=stacked ? -.296 : editing ? -.012 : sea ? .054 : angle ? -.053 : .008
   return {yaw,pitch,shift,distance,elevation,fov}
 }
 

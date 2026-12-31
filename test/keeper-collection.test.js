@@ -38,8 +38,8 @@ test('drafts, received gift edits and old Solo links cannot write personal stora
   const storage=browser()
   const library=keeperCollection(storage)
   const home=library.current
-  home.people[0].name='Me'
-  home.people[1].name='Private'
+  home.people=[{name:'Me',code:'000000'},{name:'Private',code:'212130'}]
+  home.paired=true
   home.pose='hands'
   library.changed()
   const saved=structuredClone(home)
@@ -92,11 +92,27 @@ test('storage restrictions leave a usable personal pair and an isolated draft in
   const denied=()=>{throw Error('Storage disabled')}
   for(const getItem of [denied,()=>null]) {
     const library=keeperCollection({getItem,setItem:denied})
-    library.current.people[0].name='Local'
+    library.current.people[0]={name:'Local',code:'000000'}
     library.changed()
     assert.equal(library.available,false)
     library.send().people[0].name='Draft'
     library.changed()
     assert.equal(library.home().people[0].name,'Local')
   }
+})
+
+test('a new personal pier starts empty and saves only completed seats',()=>{
+  const storage=browser()
+  const library=keeperCollection(storage)
+  assert.deepEqual(library.current.people,[{},{}])
+  assert.equal(library.current.paired,false)
+  library.changed()
+  library.receive(invitation('#keeper=012131&with=144441'))
+  library.changed()
+  assert.deepEqual(library.home().people,[{},{}])
+  assert.equal(storage.writes.length,0)
+  library.current.people[0]={name:'Sol',code:'121001'}
+  library.changed()
+  assert.deepEqual(keeperCollection(storage).current,library.current)
+  assert.doesNotMatch(storage.getItem('nocturne.together'),/with=/)
 })

@@ -2,22 +2,11 @@ import { makeKeeper } from './keeper.js'
 import { sharedMoment } from './together.js'
 import { arrivalAt, arrivalDuration } from './arrival.js'
 
-// Indices are part of the shared URL. Append new options to preserve old links.
-const wardrobe={
-  cut:['Crop','Buns','Waves'],
-  skin:['#ffcca3','#e9a574','#c47d55','#925338','#623831'],
-  hair:['#582f2b','#272335','#ad5435','#ebba72','#bdb8d6'],
-  coat:['#448f96','#b84b4c','#e8a242','#8b74ba','#e9d8ba'],
-  scarf:['#ff6740','#ffc363','#94dcd4','#f3aac9','#b6a6ee']
-}
-const colors={
-  skin:['Peach','Honey','Caramel','Chestnut','Umber'],
-  hair:['Brown','Black','Copper','Blond','Silver'],
-  coat:['Teal','Red','Ochre','Violet','Cream'],
-  scarf:['Coral','Gold','Mint','Pink','Lavender']
-}
-const defaults='000000'
-const traits={height:['Short','Medium','Tall'],mood:['Quiet','Curious','Playful']}
+import { valid, outfit } from './looks.js'
+import { wardrobe, traits } from './wardrobe.js'
+import { preference, practice } from './controls.js'
+
+export { outfit }
 function profile(data,prefix='') {
   const result={}
   const name=data.get(prefix+'name')?.trim().slice(0,24)
@@ -28,16 +17,7 @@ function profile(data,prefix='') {
   }
   return result
 }
-function valid(code) {
-  return typeof code==='string' && /^[0-2][0-4]{4}[01]$/.test(code)
-}
 const poses=['hands','shoulder']
-export function outfit(code) {
-  if(!valid(code)) code=defaults
-  const style={glasses:code[5]==='1'}
-  Object.keys(wardrobe).forEach((key,i)=>{ style[key]=wardrobe[key][code[i]] })
-  return style
-}
 export function invitation(hash) {
   const data=new URLSearchParams(hash.slice(1))
   const code=data.get('keeper')
@@ -77,12 +57,12 @@ export function giftPage(template,script,code,note,details) {
 function design(gift) {
   const {companion,note,pose,rain,lantern,...sender}=gift
   return {
-    people:[sender,companion||{code:'212130'}],paired:!!companion,note,
+    people:[sender,companion||{}],paired:!!companion,note,
     pose:pose||'side',rain:!!rain,lantern:!!lantern
   }
 }
 
-// Personal storage always carries both seats, even in Solo. Reuse the
+// Personal storage keeps any completed second seat, even in Solo. Reuse the
 // invitation validators, but never save a dedication or an incoming design.
 export function keeperCollection(storage) {
   const key='nocturne.together'
@@ -91,20 +71,19 @@ export function keeperCollection(storage) {
     storage??=window.localStorage
     const saved=storage.getItem(key)
     const gift=invitation(saved||'')
-    if(gift?.companion) {
+    if(gift) {
       personal=design(gift)
       personal.note=''
-      personal.paired=new URLSearchParams(saved.slice(1)).get('party')!=='solo'
+      personal.paired=!!gift.companion && new URLSearchParams(saved.slice(1)).get('party')!=='solo'
     } else {
-      const legacy=(name,fallback)=>{
-        const code=storage.getItem('nocturne.'+name)
-        return valid(code)?code:fallback
+      const code=storage.getItem('nocturne.keeper'), other=storage.getItem('nocturne.companion')
+      if(valid(code) || valid(other)) {
+        personal=design({code:valid(code)?code:'000000',companion:valid(other)?{code:other}:null,note:''})
+        personal.paired=!!personal.people[1].code && storage.getItem('nocturne.party')!=='solo'
       }
-      personal=design({code:legacy('keeper',defaults),companion:{code:legacy('companion','212130')},note:''})
-      personal.paired=storage.getItem('nocturne.party')!=='solo'
     }
   } catch { available=false }
-  personal??=design({code:defaults,companion:{code:'212130'},note:''})
+  personal??=design({note:''})
   current=personal
   return {
     get personal(){return current===personal},
@@ -132,7 +111,8 @@ export function keeperCollection(storage) {
         return
       }
       const {people:[sender,companion],paired,pose,rain,lantern}=personal
-      const value=fragment(sender.code,'',{...sender,companion,pose,rain,lantern})
+      if(!valid(sender.code)) return
+      const value=fragment(sender.code,'',{...sender,companion:valid(companion.code)?companion:null,pose,rain,lantern})
       try {
         storage.setItem(key,value+(paired?'':'&party=solo'))
         available=true
@@ -146,18 +126,20 @@ export function pierStudio(scene,uniforms,weather,wish,enter,invalidate,launch) 
   const trigger=byId('keeper'), panel=byId('keeper-panel'), note=byId('dedication')
   const status=byId('pier-status'), field=byId('pier-url')
   const letter=byId('letter'), read=byId('read-note')
-  const collection=keeperCollection()
+  const trial=practice()
+  const collection=keeperCollection(trial?{getItem:()=>null,setItem:()=>{}}:undefined)
+  trigger.querySelector('span').hidden=!!collection.current.people[0].code
+  const preferred=preference('pier.view',v=>['portrait','angle','sea'].includes(v),'')
   const mine=byId('my-together'), send=byId('send-gift')
   const play=byId('see-pier'), copy=byId('copy-pier')
   const modes=byId('party').children, tabs=byId('edit-seat').children
   const name=byId('keeper-name'), views=byId('pier-views')
-  const options=[]
   const local=location.protocol==='file:'
   const script=document.currentScript
   if(local) copy.textContent='Save gift'
   const warning=local?'Anyone with the file can see the names and note.':
     'Anyone with the link can see the names and note.'
-  let model, active=false, tab=0, state=collection.current
+  let model, building, active=false, tab=0, state=collection.current
   const seats=byId('gestures').querySelectorAll('button[value]')
   const shower=byId('pier-rain'), light=byId('pier-lantern')
   for(const seat of seats) seat.addEventListener('click',()=>{ state.pose=seat.value; commit() })
@@ -185,6 +167,7 @@ export function pierStudio(scene,uniforms,weather,wish,enter,invalidate,launch) 
     invalidate()
   }
   for(const button of shots) button.addEventListener('click',e=>{
+    if(collection.personal && !building) preferred.value=button.value
     chooseView(button.value)
     if(e.detail) canvas.focus()
   })
@@ -192,14 +175,16 @@ export function pierStudio(scene,uniforms,weather,wish,enter,invalidate,launch) 
     const {paired,people}=state
     skip.hidden=!arrival
     for(const button of shots) button.hidden=!!arrival
-    read.hidden=!active || !!arrival || collection.personal || !(state.note.trim() || people[0].name?.trim() || paired && people[1].name?.trim())
+    read.hidden=!!building || !active || !!arrival || collection.personal || !(state.note.trim() || people[0].name?.trim() || paired && people[1].name?.trim())
     if(arrival || !paired) again.hidden=replay.hidden=true
   }
   function changed() {
     const {paired,people}=state
     showControls()
-    if(collection.personal) {
-      status.textContent=collection.available?'Changes save automatically in this browser.':'Storage unavailable. Changes last only in this tab.'
+    if(building) {
+      status.textContent=building.seat?'Your first Keeper is ready. Finish this one to sit together.':''
+    } else if(collection.personal) {
+      status.textContent=trial?'Practice mode. Reload to start fresh.':collection.available?'Saved in this browser.':'Storage unavailable. Changes last only in this tab.'
     } else {
       status.textContent=(collection.incoming?'Editing a temporary copy. ':'Draft edits stay in this tab. ')+warning
     }
@@ -207,55 +192,96 @@ export function pierStudio(scene,uniforms,weather,wish,enter,invalidate,launch) 
     field.value=''
     tabs[0].textContent=people[0].name?.trim() || (paired?'Me':'Keeper')
     tabs[1].textContent=people[1].name?.trim() || 'You'
+    trigger.querySelector('span').hidden=active || !!state.people[0].code
   }
   function commit() {
-    collection.changed()
+    if(!building) collection.changed()
     refresh()
   }
-  function refresh() {
+  const creative=byId('creating'), startLook=byId('start-look'), finishLook=byId('finish-look')
+  const solo=byId('save-solo'), add=byId('add-keeper')
+  const projects=new WeakMap()
+  const updateLook=wardrobe(code=>{
+    building.person={code}
+    edit(building.seat)
+  },commit)
+  function refresh(reset=false) {
     const {people,paired,pose,rain,lantern}=state
-    const person=people[tab===1?1:0]
-    for(const [button,index,value] of options) {
-      const chosen=typeof index==='number'?person.code[index]:person[index]||traits[index][1].toLowerCase()
-      button.setAttribute(index===5?'aria-checked':'aria-pressed',String(chosen===value))
-    }
-    const dress=p=>({...outfit(p.code),height:p.height,mood:p.mood})
+    const person=building?building.person:people[tab]
+    if(person) updateLook(person,reset,tab)
+    const dress=p=>p?.code?{...outfit(p.code),height:p.height,mood:p.mood}:null
     for(const seat of seats) seat.setAttribute('aria-pressed',String(seat.value===pose))
     shower.setAttribute('aria-checked',String(rain))
     light.setAttribute('aria-checked',String(lantern))
     weather.pierWeather(active && paired && rain)
-    model?.dress(dress(people[0]),paired?dress(people[1]):null,pose)
+    model?.dress(dress(building?person:people[0]),paired?dress(people[1]):null,pose)
     changed()
     invalidate()
   }
   function edit(index) {
     const {paired,people}=state
-    tab=index
+    if(!people[0].code && !projects.has(state)) projects.set(state,{seat:0})
+    building=projects.get(state)
+    tab=building?.seat??index
+    weather.pierContext(collection.personal?'home':state)
     mine.setAttribute('aria-pressed',String(collection.personal))
     send.setAttribute('aria-pressed',String(!collection.personal))
     send.querySelector('span').textContent=collection.incoming?'Gift copy':'Send a gift'
     play.textContent=collection.personal?(paired?'Sit together':'Visit pier'):'Preview'
+    play.parentElement.hidden=!!building
     copy.hidden=tabs[3].hidden=collection.personal
     tabs[1].hidden=tabs[2].hidden=!paired
+    byId('edit-seat').hidden=!!building || (!paired && collection.personal)
+    byId('party').hidden=!!building
+    startLook.hidden=!building || !!building.person
+    finishLook.hidden=!building || (!tab && !building.person)
+    creative.hidden=!building?.person
+    startLook.querySelector('h3').textContent=tab?'Create your second Keeper':'Create your Keeper'
+    creative.querySelector('strong').textContent=tab?'Second Keeper':'First Keeper'
+    solo.textContent=tab?'Keep solo':collection.personal?'Save solo':'Use solo'
+    add.hidden=!building?.person
+    add.textContent=tab?'Finish pair':'Add a Keeper'
     Array.from(tabs).forEach((t,i)=>t.setAttribute('aria-pressed',String(i===tab)))
     Array.from(modes).forEach((m,i)=>m.setAttribute('aria-pressed',String(i===Number(paired))))
-    byId('appearance').hidden=index>=2
-    byId('gestures').hidden=index!==2
-    byId('compose-note').hidden=index!==3
-    name.value=people[index]?.name||''
-    name.placeholder=index===1?'Their name (optional)':'Your name (optional)'
+    byId('appearance').hidden=tab>=2 || !startLook.hidden
+    byId('gestures').hidden=tab!==2
+    byId('compose-note').hidden=tab!==3
+    name.value=(building?building.person:people[tab])?.name||''
+    name.placeholder=tab===1?'Their name (optional)':'Your name (optional)'
     name.ariaLabel=name.placeholder
-    refresh()
+    panel.scrollTop=0
+    refresh(true)
+  }
+  function finishKeeper(pair) {
+    const {seat,person}=building
+    if(!seat || pair) state.people[seat]=person
+    projects.delete(state)
+    state.paired=pair && seat===1
+    collection.changed()
+    if(pair && !seat) projects.set(state,{seat:1})
+    edit(state.paired?1:0)
+  }
+  add.onclick=()=>finishKeeper(true)
+  solo.onclick=()=>finishKeeper(false)
+  byId('back-look').onclick=()=>{
+    building.person=null
+    edit(tab)
   }
   Array.from(tabs).forEach((t,i)=>t.addEventListener('click',()=>edit(i)))
   Array.from(modes).forEach((m,i)=>m.addEventListener('click',()=>{
+    if(i && !state.people[1].code) {
+      if(!collection.personal) collection.changed()
+      projects.set(state,{seat:1})
+      return edit(1)
+    }
     state.paired=i===1
     collection.changed()
     edit(state.paired?1:0)
   }))
   name.addEventListener('input',()=>{
-    state.people[tab].name=name.value
-    collection.changed()
+    const person=building?building.person:state.people[tab]
+    person.name=name.value
+    if(!building) collection.changed()
     changed()
   })
   function personal() {
@@ -275,6 +301,7 @@ export function pierStudio(scene,uniforms,weather,wish,enter,invalidate,launch) 
   send.addEventListener('click',()=>{
     if(!collection.personal) return
     state=collection.send()
+    if(!state.people[0].code) collection.changed()
     note.value=state.note
     edit(0)
   })
@@ -296,7 +323,7 @@ export function pierStudio(scene,uniforms,weather,wish,enter,invalidate,launch) 
   // Preview, incoming invitations and replays all enter through this path.
   function begin() {
     const {paired,rain}=state
-    weather.pierWeather(paired && rain,true)
+    if(!collection.personal) weather.pierWeather(paired && rain,true)
     enter('preview')
     moment.reset()
     wish.resetPier()
@@ -331,43 +358,15 @@ export function pierStudio(scene,uniforms,weather,wish,enter,invalidate,launch) 
     active=model.pier.visible=false
     uniforms.uShelter.value=false
     weather.pierWeather(false)
+    weather.pierContext(null)
     trigger.removeAttribute('data-active')
     read.hidden=views.hidden=true
     if(!panel.hidden) trigger.click()
     if(letter.open) letter.close()
     personal()
+    trigger.querySelector('span').hidden=!!state.people[0].code
     invalidate()
   }
-  function pick(index,value) {
-    const person=state.people[tab]
-    if(typeof index==='number') {
-      person.code=person.code.slice(0,index)+value+person.code.slice(index+1)
-    } else person[index]=value
-    commit()
-  }
-  Object.entries({...wardrobe,...traits}).forEach(([key,choices],i)=>{
-    const row=document.createElement('div'), label=document.createElement('span')
-    label.textContent=key==='cut'?'Style':key[0].toUpperCase()+key.slice(1)
-    row.setAttribute('role','group')
-    row.ariaLabel=label.textContent
-    row.append(label)
-    choices.forEach((value,j)=>{
-      const button=document.createElement('button')
-      if(!colors[key]) button.textContent=value
-      else {
-        button.style.setProperty('--dye',value)
-        button.title=button.ariaLabel=colors[key][j]
-      }
-      const index=traits[key]?key:i, choice=traits[key]?value.toLowerCase():String(j)
-      options.push([button,index,choice])
-      button.addEventListener('click',()=>pick(index,choice))
-      row.append(button)
-    })
-    byId('wardrobe').append(row)
-  })
-  const glasses=byId('glasses')
-  options.push([glasses,5,'1'])
-  glasses.addEventListener('click',()=>pick(5,state.people[tab].code[5]==='1'?'0':'1'))
   for(const input of [field,note,name]) input.addEventListener('keydown',e=>{
     if(e.key!=='Escape') e.stopPropagation()
   })
@@ -377,11 +376,18 @@ export function pierStudio(scene,uniforms,weather,wish,enter,invalidate,launch) 
     changed()
   })
   trigger.addEventListener('click',()=>{ if(!panel.hidden) open() })
+  panel.addEventListener('panelclose',()=>{
+    if(active && collection.personal && !building && preferred.value) chooseView(preferred.value)
+    if(active && building && !building.person) queueMicrotask(()=>{
+      if(panel.hidden && building && !building.person) leave()
+    })
+  })
   byId('leave-pier').addEventListener('click',leave)
   play.addEventListener('click',()=>{
     panel.querySelector('header button').click()
     if(!collection.personal) return begin()
-    chooseView(state.paired?'sea':'portrait')
+    weather.rememberSky()
+    chooseView(preferred.value || (state.paired?'sea':'portrait'))
     canvas.focus()
   })
   copy.addEventListener('click',async()=>{
@@ -400,6 +406,7 @@ export function pierStudio(scene,uniforms,weather,wish,enter,invalidate,launch) 
       return
     }
     const url=new URL(location.href)
+    url.searchParams.delete('fresh')
     url.hash=fragment(code,state.note,details)
     const source=state
     try {

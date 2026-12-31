@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fragment, giftPage, invitation, outfit } from '../src/pier.js'
+import { starters } from '../src/looks.js'
 import { makeKeeper } from '../src/keeper.js'
 import { keeperMotion } from '../src/keeper-motion.js'
 import { arrivalShot, pierShot } from '../src/pier-camera.js'
@@ -67,6 +68,31 @@ test('paired rigs have separate materials and survive switching back to solo',()
   model.dress(b,a)
   assert.equal(model.pier.getObjectByName('companion'),right)
   assert.ok(right.visible && palette(right).has(a.coat))
+})
+
+test('either seat can switch between both animated scarves and no scarf',()=>{
+  const {model,uniforms}=pairFixture()
+  const visible=person=>{
+    const names=[]
+    model.pier.getObjectByName(person).traverseVisible(node=>{
+      if(node.name.endsWith(' scarf')) names.push(node.name)
+    })
+    return names
+  }
+  for(const wrap of ['Draped','Flowing','None','Draped']) {
+    model.dress({...starters.Sam,wrap},{...starters.Lou,wrap})
+    model.update(0,false)
+    for(const person of ['keeper','companion']) {
+      assert.deepEqual(visible(person),wrap==='None'?[]:[wrap+' scarf'])
+      if(wrap==='None') continue
+      const end=model.pier.getObjectByName(person).getObjectByName(wrap+' scarf')
+      const link=end.children[0].children[0].children.find(node=>node.isGroup)
+      const before=link.quaternion.clone()
+      uniforms.uWindTime.value+=.5
+      model.update(1,false)
+      assert.ok(!link.quaternion.equals(before))
+    }
+  }
 })
 
 test('all three shots keep both seats in frame on a phone and desktop',()=>{
@@ -465,5 +491,49 @@ test('arrival reveals the visitor, keeps both faces in frame and ends at Sea',()
     }
     const sea=pierShot('sea',true,false,false,w,h,wet)
     for(const key in sea) assert.ok(Math.abs(previous[key]-sea[key])<1e-8)
+  }
+})
+
+test('coordinated reactions freeze on the scene clock and keep both sleeves fitted',()=>{
+  const {model,palms,point}=pairFixture()
+  for(const height of ['short','medium','tall']) for(const other of ['short','medium','tall']) {
+    const a={...starters.Sam,cut:'Fade',facial:'Beard',top:'Varsity',frames:'Square',height}
+    const b={...starters.Ember,height:other}
+    model.dress(a,b,'hands')
+    for(const kind of ['swing','laugh','glance']) for(const age of [0,.8,2.65,5.7,7.8]) {
+      const cue={kind,age,leader:1,weight:1}
+      model.update(age,false,cue)
+      const [left,right]=palms()
+      assert.ok(left.distanceTo(right)<.14)
+      model.update(age,false,cue)
+      assert.deepEqual(palms(),[left,right])
+    }
+    model.dress(a,b,'shoulder')
+    const [lean,host]=['keeper','companion'].sort((a,b)=>
+      model.pier.getObjectByName(a).scale.y-model.pier.getObjectByName(b).scale.y)
+    for(const kind of ['swing','laugh','glance']) {
+      model.update(3,false,{kind,age:3,weight:1,leader:0})
+      const distance=point(lean,'face').distanceTo(point(host,'inner shoulder'))
+      assert.ok(kind==='swing'?distance<.53:distance>.7)
+    }
+  }
+})
+
+test('feet find the same rhythm despite different moods and reduced motion suppresses every exchange',()=>{
+  const first=animation(0), second=animation(1)
+  first.configure('quiet',true)
+  second.configure('playful',true)
+  const cue={kind:'swing',age:3,weight:1,leader:0}
+  for(const rig of [first,second]) rig.update(27,false,cue)
+  for(const i of [0,1]) {
+    assert.equal(first.limbs[i].knee.rotation.x,second.limbs[i].knee.rotation.x)
+    assert.equal(first.limbs[i].boot.rotation.x,second.limbs[i].boot.rotation.x)
+  }
+  const pose=()=>[first.head.rotation.y,first.smile.scale.x,first.torso.scale.y,first.limbs[0].knee.rotation.x]
+  first.update(0,true)
+  const still=pose()
+  for(const kind of ['swing','laugh','glance']) {
+    first.update(30,true,{...cue,kind})
+    assert.deepEqual(pose(),still)
   }
 })

@@ -6,9 +6,14 @@ Watch a meteor shower over a moonlit sea, launch fireworks and release a wish am
 
 ## Together
 
-The homepage opens on the ocean, even if you have saved characters. Choose **Meet the Keeper** (the person and star below Play) to visit the pier.
+The homepage opens on the ocean. On your first visit, choose **Create your Keeper** beside the person and star below Play. If you already have Keepers, use that same **Meet the Keeper** button to edit them.
 
-- **My Together** remembers your characters in this browser. Edit **Me** and **You** to choose names, outfits, height and mood. Scroll within the clothing choices on smaller screens. Quiet, Curious and Playful change the pace and energy of each Keeper's movements. Set **Gestures** and choose **Sit together** to look out to sea. **Solo** keeps the second character and gestures for when you return to **Pair**.
+1. Choose **Start from scratch** to begin with a bare head and a plain crewneck. The original Keepers, **Sam** and **Lou**, are available as optional presets alongside Ember and Luna. All choices are available to either Keeper.
+2. **Hair** includes short cuts, curls and facial hair. In **Outfit**, choose clothing, round or square glasses, a star pin and hoops. For the scarf, choose **Flowing** to let it trail in the breeze, **Draped** to wear it down the front or **None**. Use **Details** for height and mood.
+3. In **Colors**, tap the square next to the part you want to change. The scarf shares its color with the outfit’s trim. Jewelry colors apply to the star and hoops. Scroll inside the editor on smaller screens.
+4. **Save solo** keeps the first Keeper. **Add a Keeper** saves the first one and starts a separate second design. Choose **Finish pair** when ready. **Keep solo** discards the unfinished second design. You can add another Keeper later with **Pair**.
+
+- **My Together** saves completed Keepers in this browser. Later edits save automatically. Choose either name to edit that Keeper. **Solo** keeps an existing companion and gestures for when you return to **Pair**. Set **Gestures** and choose **Sit together** to visit the pier.
 - **Send a gift** starts with a copy of your characters. Customize it, add a **Note** and try **Preview** before choosing **Copy link** or **Save gift**. Changes to the draft stay in this tab until you reload or close it.
 - **Gift copy** appears in the editor when you open a received link or file. Editing or sharing that copy leaves both your saved characters and your own draft alone. Choose **My Together** to return to your characters, or **Return to ocean** to leave the pier. Older single-Keeper links still open in Solo.
 
@@ -16,14 +21,16 @@ Choose **Note** to write up to 180 characters. Select **Preview** to see the sam
 
 **Skip arrival** goes straight to the seated pair. **Replay arrival** starts the walk again and clears any active wish. On small screens look for the circular arrow with a play triangle. **Space** pauses the walk and the camera together. Dragging takes over the camera while the Keepers continue. Reduced motion opens directly in Sea with the note available. Solo keeps its portrait greeting.
 
-Preview starts at midnight with the gift’s rain choice. The editor and ocean recover your earlier weather and time when you return, unless you changed them during the preview. Your device’s display and atmosphere preferences still apply.
+**My Together** remembers the last Portrait, Angle or Sea button you chose at your pier. Editing uses Portrait so you can see your changes. **Sit together** or **Visit pier** restores your preferred view. Manual orbits and zooms are temporary. Use **Weather** at the pier to save the time, cycle, weather and atmosphere sliders for your visits. Returning to the ocean restores its own settings.
+
+Preview and received gifts start at midnight with the gift’s rain choice. The gift editor recovers its own weather and time when you return, unless you changed them during the preview. Gift settings stay separate from your personal pier.
 
 In **Pair → Gestures**, choose how to sit. **Side by side** is the default, including for older pair links. **Hold hands** keeps the inside hands together while either Keeper points. **Head on shoulder** lets the shorter Keeper lean in, or **Me** at equal heights. They sit up for the shooting star and settle back together afterward.
 
-- **Rain & shared umbrella** adds rain to this pair’s gift. The umbrella also appears when you choose rainy weather at the pier. Returning to the ocean restores the earlier weather unless you chose another condition in Weather.
+- **Rain & shared umbrella** adds rain to this pair’s gift. The umbrella also appears when you choose rainy weather at the pier. Choosing a condition in Weather clears the rain override for the current pair.
 - **Wish lantern** gives the viewer a **Make a wish** button. In Preview or a gift, type up to 100 characters and choose **Release lantern**. Watch the Keepers lift it together in Portrait, or try Sea to see it drift away. With reduced motion, they hold the light still. The option travels with the gift. The words stay in this tab and disappear after 12 seconds or when you leave the preview.
 
-In **Pair**, wait a few seconds after the arrival. One Keeper spots a shooting star and points. Watch the other follow their gaze and return a smile. **Portrait** gives the clearest view of their faces. They take turns spotting stars if you stay.
+In **Pair**, wait a few seconds after the arrival. One Keeper spots a shooting star and points. Watch the other follow their gaze and return a smile. **Portrait** gives the clearest view of their faces. They take turns spotting stars if you stay. Between meteors, they sometimes catch each other’s eye, swing their feet in time or share a laugh. Tapping a Keeper or launching a meteor interrupts the moment. Space pauses it and reduced motion disables it.
 
 Select **Star** (the circular arrow with a star on small screens) to replay the meteor with the other Keeper pointing. Tap the sky for your own meteor or tap a Keeper to interrupt. Closing a note restarts the wait for a shooting star. Reduced motion skips the automatic meteor and hides both replay buttons.
 
@@ -87,7 +94,7 @@ For example, choose **Fireworks + lanterns** to start the song with the first la
 
 Use Node.js 22 or newer and npm. Run `npm ci` followed by `npm run build` to produce a single HTML document. Run `npm run dev` to serve it at `http://localhost:3000`. Refresh the browser after edits. No build tools or server are needed to view the finished HTML.
 
-For a local review, run `node build.mjs --together` and open `dist/Together.html`. This builds the usual ocean entry point and a separate offline example gift with Hold hands and Wish lantern selected. To try links locally, serve the output with `python -m http.server 4317 --bind 127.0.0.1 --directory dist` and visit [the sample gift](http://127.0.0.1:4317/Together.html). Run `node --test` for the test suite.
+For a local review, run `node build.mjs --together` and open `dist/Together.html`. This builds the usual ocean entry point and a separate offline example gift with Hold hands and Wish lantern selected. To try links locally, serve the output with `python -m http.server 4317 --bind 127.0.0.1 --directory dist` and visit [the sample gift](http://127.0.0.1:4317/Together.html). Use [practice mode](http://127.0.0.1:4317/?fresh=1) to try first-time creation without loading or replacing your saved Keepers, camera or pier atmosphere. Reload to start fresh. General settings like audio still apply. Run `node --test` for the test suite.
 
 ## GitHub Pages
 
@@ -98,6 +105,7 @@ Visitors can choose their own music and write wishes. Both stay in their browser
 ## Inside the scene
 
 - `src/main.js` coordinates the render passes, interaction events, camera and scene clock. `navigation.js` handles gestures and inertia. `tour.js` contains the camera path. `show.js` schedules launches by working backwards from each burst's musical cue.
+- `looks.js` reads legacy six-digit looks and versioned outfits with ten RGB colors. `wardrobe.js` handles live editing. `wanderer.js` builds the clothing, hair and accessories on each animated body.
 - `pier.js` manages the editor and starts the same sequence for Preview, links and files. `arrival.js` samples the walk and solves each leg from a moving ankle target. `pier-camera.js` uses the same scene clock for the approach and turn to Sea. Once the pair settles, `together.js` schedules a shared meteor. `keeper-motion.js` samples the two performances with different reaction times and eye lines for each Keeper.
 - `gestures.js` fits the arms and resting cheek to the animated bodies. The lantern shares its paper and glow with the lantern show. `umbrella.js` builds the curved fabric panels, ribs, piping and stand.
 - Where parallel shader compilation is available, the opening passes compile together. The close-up and effect programs start compiling after the first render.

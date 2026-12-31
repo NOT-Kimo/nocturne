@@ -261,7 +261,7 @@
           <path class="on" d="M15.5 13v10m5-10v10" stroke-width="2.4"/>
         </svg>
       </button>
-      <button id="keeper" aria-label="Meet the Keeper" aria-controls="keeper-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M2 21v-1a7 6 0 0 1 7-6h2a7 6 0 0 1 7 6v1M19 2q0 4 4 4-4 0-4 4 0-4-4-4 4 0 4-4Z"/></svg></button>
+      <button id="keeper" aria-label="Meet the Keeper" aria-controls="keeper-panel" aria-expanded="false"><span hidden>Create your Keeper</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M2 21v-1a7 6 0 0 1 7-6h2a7 6 0 0 1 7 6v1M19 2q0 4 4 4-4 0-4 4 0-4-4-4 4 0 4-4Z"/></svg></button>
       <section id="keeper-panel" class="panel" aria-label="Customize the Keeper" hidden>
         <header><button aria-label="Close Keeper editor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><h2>Together</h2>
           <div id="party" role="group" aria-label="Number of Keepers">
@@ -276,10 +276,18 @@
           <button aria-pressed="true">Me</button><button aria-pressed="false">You</button>
           <button aria-pressed="false">Gestures</button><button aria-pressed="false">Note</button>
         </div>
+        <section id="start-look" hidden>
+          <h3></h3>
+          <p>Choose every detail, from a haircut to the color of your boots.</p>
+          <button class="wide" id="scratch">Start from scratch</button>
+          <small>Or try a look and make it yours</small>
+          <div id="looks"></div>
+        </section>
+        <div id="creating" hidden><button id="back-look">‹ Looks</button><strong></strong></div>
         <div id="appearance">
         <input id="keeper-name" type="text" maxlength="24" dir="auto" autocomplete="off" aria-label="Keeper name" placeholder="Your name (optional)">
+        <div id="look-tabs" role="group" aria-label="Customize appearance"></div>
         <div id="wardrobe"></div>
-        <button id="glasses" class="switch" role="switch" aria-checked="false">Round glasses</button>
         </div>
         <div id="gestures" hidden>
           <div role="group" aria-label="Seating pose">
@@ -296,6 +304,9 @@
           <textarea id="dedication" dir="auto" maxlength="180" rows="4" autocomplete="off" placeholder="I saved you a seat by the sea…"></textarea>
         </div>
         <footer>
+          <div class="mix-actions" id="finish-look" hidden>
+            <button id="save-solo">Save solo</button><button id="add-keeper">Add a Keeper</button>
+          </div>
           <div class="mix-actions"><button id="see-pier">Preview</button><button id="copy-pier">Copy link</button></div>
           <input id="pier-url" aria-label="Link to your Keeper" readonly hidden>
           <small id="pier-status" role="status"></small>

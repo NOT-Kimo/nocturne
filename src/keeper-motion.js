@@ -10,7 +10,7 @@ function envelope(age,inTime,hold,end) {
 }
 
 export function keeperMotion(rig,uniforms,index=0) {
-  const {pier,torso,head,smile,eyes,limbs,fringe,locks,tails}=rig
+  const {pier,torso,head,smile,eyes,limbs,fringe,locks}=rig
   let greeting=-10, looking=-10, bearing=0, startHeight=0, startTurn=0
   const right=new Vector3(index?-1:1,0,0).applyQuaternion(pier.quaternion)
   const shoulderX=limbs[0].shoulder.position.x
@@ -44,6 +44,7 @@ export function keeperMotion(rig,uniforms,index=0) {
     const age=reduced?-10:time-greeting
     let [star,turn]=reduced?[0,0]:gazeAt(time)
     let point=0, meet=0, grin=0, squint=0, dip=0, eyesAcross=0, attention=0
+    let swing=0, bounce=0
     if(arrival) {
       const {age,sit,rest}=arrival
       const notice=index?smoothstep(age,4.8,5.84):smoothstep(age,1.42,3.65)
@@ -57,6 +58,24 @@ export function keeperMotion(rig,uniforms,index=0) {
       // Look back up the boardwalk, then follow the visitor down to the seat.
       turn=(index?-.48:1.23)*meet*(1-sit)
       star=(index?-.4:.74)*meet*(1-sit)
+    } else if(moment?.kind && !reduced) {
+      const {age,weight,kind,leader}=moment
+      const beat=age-(leader===index?0:.52/rate)
+      if(kind==='swing') {
+        swing=weight*envelope(beat,1.25,4.56,6.18)
+        dip=.68*swing
+        grin=.53*swing
+      } else {
+        attention=weight*envelope(age,.68,4.8,6.4)
+        meet=weight*envelope(beat-.43,.86,3.58,4.92)
+        eyesAcross=weight*envelope(beat-.23,.32,3.42,4.72)
+        grin=weight*envelope(beat-1.04,.54,3.61,4.81)
+        if(kind==='laugh') {
+          squint=weight*envelope(beat-1.53,.2,2.92,3.37)
+          bounce=squint*energy*sin(beat*11)
+          dip=.74*bounce-.38*squint
+        } else dip=.66*weight*envelope(beat-2.03,.42,.64,1.13)
+      }
     } else if(moment && !reduced) {
       // Both bodies face local +Z, with local +X toward the other
       // person thanks to the mirrored seat. The eyes move first.
@@ -88,7 +107,7 @@ export function keeperMotion(rig,uniforms,index=0) {
     const wind=reduced?0:uniforms.uWindTime.value
     const breeze=reduced ? .6 : clamp(uniforms.uWind.value,0,2)
 
-    torso.scale.y=1+.013*breath
+    torso.scale.y=1+.013*breath+.032*bounce
     torso.rotation.set(.045+.063*lamp-.077*star+.041*nod+.045*dip,
       .034*sin(t*.72)-.076*lift+.24*meet-.13*point,
       .018*sin(t*.84)+.061*lift-.042*lamp-.065*point)
@@ -136,17 +155,21 @@ export function keeperMotion(rig,uniforms,index=0) {
       // The feet coast between kicks, with the toes trailing the shins.
       const phase=t*2.36+.43*sin(.91*t)+i*3.02
       const kick=(.13+.096*sin(t*.92)+.076*lift)*energy
-      knee.rotation.set(-.22+kick*sin(phase)+s*.036,.025*s,.043*s)
-      boot.rotation.set(.02+.42*kick*sin(phase-.84),s*.093,s*.024)
+      const shared=(moment?.age??0)*3.55+i*3.02
+      const arc=lag=>lerp(kick*sin(phase-lag),.38*sin(shared-lag)-.14,swing)
+      knee.rotation.set(-.22+arc(0)+s*.036,.025*s,.043*s)
+      boot.rotation.set(.02+.42*arc(.84),s*.093,s*.024)
 
-      const chain=tails[i]
+      if(!rig.tails) continue
+      const chain=rig.tails[i]
       for(let j=0;j<chain.length;j++) {
         const ripple=wind*2.67-j*.61-i*.87+index*.8
-        if(index) {
-          // The second scarf hangs over the coat, away from the lamp.
+        if(rig.draped) {
+          // Short tails hang down the front of the coat.
           chain[j].rotation.set(-.012,.006,j===0?1.47+i*.15:.024*breeze*sin(ripple))
         } else {
-          const bend=j===0 ? .63-.19*breeze+i*.16 : .083*sin(ripple)*breeze-.041
+          // The lamp is beside the right seat. Lift the trailing end clear of its cap.
+          const bend=j===0 ? .63-.19*breeze+i*.16-index*.31 : .083*sin(ripple)*breeze-.041
           chain[j].rotation.set(.08*sin(ripple*.74),-.085+.051*breeze*cos(ripple),bend)
         }
       }
@@ -156,7 +179,7 @@ export function keeperMotion(rig,uniforms,index=0) {
       const w=wind*2.05-j*.49
       locks[j].rotation.set(.031*breeze*cos(w)-.075*star,0,-.053*breeze*(1+.5*sin(w))+.053*nod)
     }
-    const sitUp=moment && !reduced ? moment.weight*envelope(moment.age,.73,5.82,7.12) : 0
+    const sitUp=moment && moment.kind!=='swing' && !reduced ? moment.weight*envelope(moment.age,.73,5.82,7.12) : 0
     return Math.max(sitUp,hello,star*(1-attention))
   }
   function reset(time) {

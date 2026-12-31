@@ -1,7 +1,13 @@
+// A disposable first visit for local reviews. Never load or persist the personal pier.
+export function practice() {
+  return typeof location!=='undefined' && new URLSearchParams(location.search).get('fresh')==='1'
+}
+
 // Scene preferences survive a reload where the browser allows local storage.
 export function preference(name, valid, fallback) {
   const key='nocturne.'+name
   let value=fallback
+  if(name.startsWith('pier.') && practice()) return {value}
   try {
     const saved=localStorage.getItem(key)
     if(saved!==null && valid(saved)) value=saved
@@ -62,6 +68,7 @@ export function dock(wake) {
     const trigger=open.previousElementSibling
     trigger.setAttribute('aria-expanded','false')
     open.hidden=true
+    open.dispatchEvent(new Event('panelclose'))
     open=null
     if(focus) trigger.focus({preventScroll:true})
   }
@@ -135,13 +142,13 @@ export function shootingStars() {
   return ()=>pref.value==='water' || (pref.value==='random' && Math.random()<.5)
 }
 
-function sliders(panel,scale) {
+function sliders(panel,scale,global=()=>true) {
   const levels={}
   for(const input of panel.querySelectorAll('input[type=range]')) {
     const pref=preference(input.name,v=>+v>=+input.min && +v<=+input.max,input.defaultValue)
     input.value=pref.value
     function change() {
-      pref.value=input.value
+      if(global()) pref.value=input.value
       levels[input.name]=+input.value/scale
       input.parentElement.querySelector('output').value=input.value+'%'
       input.setAttribute('aria-valuetext',input.value+' percent')
@@ -170,12 +177,44 @@ export function weatherControl(guide,activate) {
   const cycle=document.querySelector('#cycle input')
   const air=document.querySelector('#air-view .levels')
   const status=document.querySelector('#living [role=status]')
-  const levels=sliders(root,100)
+  let context=null, ocean, personal
+  const temporary=new WeakMap()
+  const levels=sliders(root,100,()=>!context)
+  const inputs=Array.from(root.querySelectorAll('input[type=range]'))
+  const saved=preference('pier.sky',()=>true,'')
+  try { personal=JSON.parse(saved.value) } catch { /* First visit. */ }
   // Start clear on each visit. Lightning is always an explicit choice.
   let mode='clear', time='midnight', view='weather-view'
   // Preview borrows the recipient's opening sky. Restore the editor's
   // weather and clock independently unless the viewer changes them.
   let previous, previousTime
+  function snapshot() {
+    return {mode:previous??mode,time:previousTime?.time??time,cycle:previousTime?.cycle??cycle.checked,values:Object.fromEntries(inputs.map(s=>[s.name,+s.value]))}
+  }
+  function rememberSky() {
+    if(context!=='home') return
+    personal=snapshot()
+    saved.value=JSON.stringify(personal)
+  }
+  function pierContext(next) {
+    if(next===context) return
+    if(!context) ocean=snapshot()
+    if(context && context!=='home') temporary.set(context,snapshot())
+    const sky=next==='home'?personal:next?temporary.get(next):ocean
+    previous=previousTime=undefined
+    mode=Array.from(choices).some(b=>b.value===sky?.mode)?sky.mode:ocean.mode
+    time=Array.from(skies).some(b=>b.value===sky?.time)?sky.time:ocean.time
+    cycle.checked=typeof sky?.cycle==='boolean'?sky.cycle:ocean.cycle
+    // Keep personal levels out of global storage even during restoration.
+    context='restoring'
+    for(const input of inputs) {
+      const value=sky?.values?.[input.name]
+      input.value=Number.isFinite(value)?value:ocean.values[input.name]
+      input.dispatchEvent(new Event('input'))
+    }
+    context=next
+    display(guide.engaged)
+  }
   function pierWeather(rain,preview=false) {
     if(preview || rain) {
       previous??=mode
@@ -224,6 +263,7 @@ export function weatherControl(guide,activate) {
     guide.cancel()
     activate(mode)
     display(false)
+    rememberSky()
     root.dispatchEvent(new Event('environmentchange'))
   }
   function selectTime(value) {
@@ -261,7 +301,7 @@ export function weatherControl(guide,activate) {
     cycle.checked=item.cycle
     apply()
   }
-  return {levels,display,report,selectTime,restore,pierWeather,get mode(){return mode},get time(){return time},get cycle(){return cycle.checked}}
+  return {levels,display,report,selectTime,restore,pierWeather,pierContext,rememberSky,get mode(){return mode},get time(){return time},get cycle(){return cycle.checked}}
 }
 
 // Keep a wish in memory only while it is crossing the sky.

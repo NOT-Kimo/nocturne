@@ -3,6 +3,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { watch } from 'node:fs'
 import { createServer } from 'node:http'
 import { giftPage } from './src/pier.js'
+import { encode, starters } from './src/looks.js'
 
 async function bundle() {
   const page = await readFile('src/page.html', 'utf8')
@@ -22,8 +23,8 @@ async function bundle() {
   await writeFile('dist/index.html', template.replace('<!-- bundle -->', () =>
     `<script>${code}</script>`))
   if(process.argv.includes('--together')) {
-    const sample=giftPage(template,code,'000000','I saved you a seat. Stay for one more star?',{
-      name:'Sam',mood:'curious',companion:{code:'212130',name:'Lou',mood:'playful'},
+    const sample=giftPage(template,code,encode(starters.Sam),'I saved you a seat. Stay for one more star?',{
+      name:'Sam',mood:'curious',companion:{code:encode(starters.Lou),name:'Lou',mood:'playful'},
       pose:'hands',lantern:true
     })
     await writeFile('dist/Together.html',sample)

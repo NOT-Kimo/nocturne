@@ -55,7 +55,7 @@ export function makeKeeper(uniforms) {
       fragmentShader:`
         varying vec3 point,norm,local;
         varying vec2 st;
-        uniform vec3 flame,tint;
+        uniform vec3 flame,tint,complexion;
         uniform vec2 visitor;
         uniform float kind,uDay,uMoonlight,uTime,uEclipse,seatOffset;
         uniform vec4 uStrike,wish;
@@ -117,6 +117,10 @@ export function makeKeeper(uniforms) {
               dye*=.94+.06*sin(rib+1.6*sin(st.y*35.))*(1.-smoothstep(.003,.009,fwidth(st.x)));
             }
           }
+          if(kind==11.){
+            dye=mix(complexion,tint,smoothstep(-.09,.22,st.y+max(0.,cos((st.x-.5)*6.283))*.153));
+            light+=vec3(.18,.13,.12);
+          }
           if(kind==6.){
             // A broad satin highlight follows the shape of each lock.
             float comb=texture2D(uNoise,vec2(st.x*.52,st.y*.019)).r;
@@ -133,7 +137,7 @@ export function makeKeeper(uniforms) {
           if(kind==7.){
             float iris=1.-smoothstep(.68,.99,length(local.xy));
             float amber=pow(max(0.,-local.y),1.4)*iris;
-            c=vec3(.105,.065,.107)+vec3(.84,.45,.18)*amber+vec3(.07,.10,.19)*max(0.,local.y)*iris;
+            c=vec3(.105,.065,.107)+tint*vec3(1.67,1.66,.94)*amber+.26*tint*iris+vec3(.07,.10,.19)*max(0.,local.y)*iris;
           }
           gl_FragColor=vec4(c,1.);
         }`
@@ -240,6 +244,8 @@ export function makeKeeper(uniforms) {
   return {
     pier,lantern,
     dress(style,partner,seating='side') {
+      first.body.visible=!!style
+      if(!style) style={cut:'Shaved',hair:'#000000'}
       paired=!!partner
       pose=paired?seating:'side'
       if(paired && !second) second=createPerson(1)
@@ -289,7 +295,7 @@ export function makeKeeper(uniforms) {
       if(paired) second.look(t+.16,ray)
     },
     pick(camera,ray) {
-      if(first.contains(camera,ray)) return first
+      if(first.body.visible && first.contains(camera,ray)) return first
       if(paired && second.contains(camera,ray)) return second
     }
   }
